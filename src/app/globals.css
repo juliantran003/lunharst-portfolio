@@ -616,3 +616,19 @@ a:focus-visible, button:focus-visible {
   .photo-viewer-slide { padding: 0 12px env(safe-area-inset-bottom); }
   .photo-viewer-arrow { display: none; }
 }
+
+/* Preserve actual focus, but don't show the browser's tap/focus rectangles
+   after touch scrolling, opening a modal, or returning to the filmstrip. */
+@media (max-width: 740px), (hover: none) and (pointer: coarse) {
+  :is(.selector-strip, .photo-viewer-track, .overlay-scroll) {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .selector-strip:focus-visible { outline: 2px solid #6d6b63; outline-offset: -2px; }
+  html:not([data-keyboard-navigation]) :is(
+    .selector-strip, .selector-card, .overlay-scroll, .close-button,
+    .gallery-photo-button, .photo-viewer-track, .photo-viewer-close
+  ):focus {
+    outline: none;
+    box-shadow: none;
+  }
+}

@@ -420,6 +420,28 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
     setWordmarkActive(Boolean(source));
   };
 
+  // Native focus is still needed for modal focus restoration and keyboard
+  // navigation. Track input modality so touch taps and scrolls don't paint a
+  // browser focus ring on a scroll region or an automatically focused button.
+  useEffect(() => {
+    const root = document.documentElement;
+    const pointerMode = () => { delete root.dataset.keyboardNavigation; };
+    const keyboardMode = (event: KeyboardEvent) => {
+      if (["Tab", "Enter", " ", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"].includes(event.key)) {
+        root.dataset.keyboardNavigation = "true";
+      }
+    };
+    document.addEventListener("pointerdown", pointerMode, { capture: true, passive: true });
+    document.addEventListener("touchstart", pointerMode, { capture: true, passive: true });
+    document.addEventListener("keydown", keyboardMode, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointerMode, true);
+      document.removeEventListener("touchstart", pointerMode, true);
+      document.removeEventListener("keydown", keyboardMode, true);
+      pointerMode();
+    };
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;

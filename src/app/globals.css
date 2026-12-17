@@ -51,13 +51,14 @@ a:focus-visible, button:focus-visible {
   white-space: nowrap;
   text-transform: uppercase;
 }
-.navigation { display: flex; align-items: center; gap: clamp(22px, 3.3vw, 58px); }
+.navigation { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 24px); }
 .navigation a, .site-footer a {
   position: relative;
   font-size: 13px;
   font-weight: 400;
   letter-spacing: .01em;
 }
+.navigation a { font: 400 clamp(20px, 1.65vw, 25px)/1.1 var(--display); letter-spacing: 0; }
 .navigation a::after, .site-footer a::after {
   content: "";
   position: absolute;
@@ -90,13 +91,28 @@ a:focus-visible, button:focus-visible {
   object-fit: contain;
   transition: transform .55s cubic-bezier(.2,.65,.3,1), filter .4s ease;
 }
-.project-tile .photograph { animation: photograph-reveal .55s ease-out both; }
-@keyframes photograph-reveal { from { opacity: .3; } to { opacity: 1; } }
+.project-tile .photograph {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity .65s ease-out;
+}
+.project-tile .photograph.is-revealed { opacity: 1; }
+.project-tile:nth-child(2) .photograph { transition-delay: .04s; }
+.project-tile:nth-child(3) .photograph { transition-delay: .08s; }
+.project-tile:nth-child(4) .photograph { transition-delay: .12s; }
+.project-tile:nth-child(5) .photograph { transition-delay: .16s; }
 .project-tile::after {
   content: "";
   position: absolute;
+  z-index: 1;
   inset: 0;
-  background: linear-gradient(0deg, rgb(0 0 0 / .60), rgb(0 0 0 / .04) 65%);
+  background: rgb(255 255 255 / .73);
+  border: 1px solid #000;
   opacity: 0;
   transition: opacity .32s ease;
   pointer-events: none;
@@ -104,23 +120,22 @@ a:focus-visible, button:focus-visible {
 .project-label {
   position: absolute;
   z-index: 2;
-  inset: auto 14px 15px;
-  color: white;
-  font-size: clamp(13px, 1.2vw, 18px);
-  letter-spacing: .01em;
-  line-height: 1.22;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: #000;
+  font: 400 clamp(21px, 2vw, 34px)/1.06 var(--display);
   opacity: 0;
-  transform: translateY(6px);
-  transition: opacity .32s ease, transform .32s ease;
-  text-align: left;
+  transition: opacity .32s ease;
+  text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.project-tile:hover::after, .project-tile:focus-visible::after { opacity: 1; }
+.project-tile:hover::after, .project-tile:focus-visible::after,
 .project-tile:hover .project-label, .project-tile:focus-visible .project-label {
-  opacity: 1; transform: translateY(0);
+  opacity: 1;
 }
-.project-tile:hover .photograph { transform: scale(1.018); }
 .site-footer {
   display: flex; align-items: center; justify-content: space-between;
   padding: 24px var(--space); border-top: 1px solid var(--line);
@@ -200,8 +215,8 @@ a:focus-visible, button:focus-visible {
   :root { --gap: 8px; --space: 12px; }
   .site-header { min-height: 68px; padding-top: 12px; padding-bottom: 12px; gap: 14px; }
   .wordmark { font-size: clamp(30px, 6.5vw, 44px); }
-  .navigation { gap: clamp(12px, 2.8vw, 26px); }
-  .navigation a { font-size: 12px; }
+  .navigation { gap: clamp(10px, 2.5vw, 16px); }
+  .navigation a { font-size: 18px; }
   .project-detail { display: block; padding-top: 22px; }
   .project-information { position: static; padding-bottom: 24px; }
   .project-information h2 { font-size: 39px; }
@@ -209,17 +224,24 @@ a:focus-visible, button:focus-visible {
   .overlay-brand { font-size: 29px; }
   .information-page { display: flex; flex-direction: column; gap: 36px; }
   .information-body { font-size: 16px; }
-  .project-label { inset: auto 9px 10px; font-size: 12px; }
+  .project-label { font-size: clamp(19px, 4vw, 24px); }
 }
 @media (max-width: 370px) {
   .site-header { align-items: flex-start; flex-direction: column; gap: 14px; }
-  .navigation { gap: 24px; }
+  .navigation { gap: 16px; }
 }
 @media (hover: none), (pointer: coarse) {
-  .project-tile::after { opacity: 1; }
-  .project-label { opacity: 1; transform: none; }
-  .project-tile:hover .photograph { transform: none; }
+  .project-tile::after, .project-tile:hover::after { opacity: 0; }
+  .project-label {
+    inset: auto 0 0;
+    padding: 6px 8px;
+    background: rgb(255 255 255 / .84);
+    border-top: 1px solid #000;
+    font-size: 17px;
+    opacity: 1;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
+  .project-tile .photograph { opacity: 1; }
   *, *::before, *::after { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }

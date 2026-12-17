@@ -1,9 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { Photograph, Project } from "@/data/projects";
 import { profile } from "@/data/profile";
+import { previewCrops } from "@/data/preview-crops";
 
 type Tile = { photo: Photograph; project?: Project; key: string };
 
@@ -17,8 +19,68 @@ const subscribeHash = (fn: () => void) => {
   };
 };
 
-function ratio(photo: Photograph) {
-  return photo.width / photo.height;
+function ratio({ photo, project }: Tile) {
+  const crop = project && previewCrops[project.slug];
+  return crop
+    ? (photo.width * (1 - crop.left - crop.right)) / (photo.height * (1 - crop.top - crop.bottom))
+    : photo.width / photo.height;
+}
+
+function ProjectPreview({ tile, eager, priority }: { tile: Tile & { project: Project }; eager: boolean; priority: boolean }) {
+  const { photo, project } = tile;
+  const ref = useRef<HTMLAnchorElement>(null);
+  const [entered, setEntered] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const crop = previewCrops[project.slug];
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    if (!("IntersectionObserver" in window)) {
+      const frame = requestAnimationFrame(() => setEntered(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setEntered(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.04 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const horizontal = crop ? 1 - crop.left - crop.right : 1;
+  const vertical = crop ? 1 - crop.top - crop.bottom : 1;
+
+  return (
+    <a
+      ref={ref}
+      className="project-tile"
+      style={{ aspectRatio: ratio(tile) }}
+      href={`#project/${project.slug}`}
+      aria-label={`View ${project.title}`}
+    >
+      <Image
+        src={photo.preview || photo.src}
+        alt={photo.alt}
+        width={photo.width}
+        height={photo.height}
+        unoptimized
+        loading={eager ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        onLoad={() => setLoaded(true)}
+        className={`photograph${entered && loaded ? " is-revealed" : ""}`}
+        style={crop ? {
+          width: `${100 / horizontal}%`,
+          height: `${100 / vertical}%`,
+          left: `${-100 * crop.left / horizontal}%`,
+          top: `${-100 * crop.top / vertical}%`,
+        } : undefined}
+      />
+      <span className="project-label">{project.title}</span>
+    </a>
+  );
 }
 
 // Pack consecutive photographs into justified rows. Images retain their original
@@ -43,12 +105,12 @@ function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
       ? Math.min(640, width * (idealCount === 3 ? 0.40 : idealCount === 5 ? 0.24 : 0.30))
       : target;
     for (let count = 1; count <= maxCount && i + count <= n; count++) {
-      sum += ratio(tiles[i + count - 1].photo);
+      sum += ratio(tiles[i + count - 1]);
       const h = (width - gap * (count - 1)) / sum;
       const heightPenalty = Math.pow(Math.log(Math.max(h, 1) / rowTarget), 2);
       let penalty = heightPenalty + (editorial ? 0.035 * Math.pow(count - idealCount, 2) : 0);
-      if (width >= 940 && count === 1 && ratio(tiles[i].photo) < 1.3) penalty += 1.2;
-      if (width < 560 && count === 1 && ratio(tiles[i].photo) < 0.9) penalty += 0.16;
+      if (width >= 940 && count === 1 && ratio(tiles[i]) < 1.3) penalty += 1.2;
+      if (width < 560 && count === 1 && ratio(tiles[i]) < 0.9) penalty += 0.16;
       if (h < rowTarget * 0.57) penalty += 0.2;
       if (h > rowTarget * 1.6) penalty += 0.35;
       if (i + count === n && count === 1 && width > 560) penalty += 0.22;
@@ -85,34 +147,27 @@ function Mosaic({ tiles, detail = false }: { tiles: Tile[]; detail?: boolean }) 
         <div
           className="mosaic-row"
           key={row.map(({ key }) => key).join("|")}
-          style={{ gridTemplateColumns: row.map(({ photo }) => `${ratio(photo)}fr`).join(" ") }}
+          style={{ gridTemplateColumns: row.map((tile) => `${ratio(tile)}fr`).join(" ") }}
         >
-          {row.map(({ photo, project, key }, index) => {
-            const source = project ? photo.preview || photo.src : photo.src;
-            const image = (
-              <Image
-                src={source}
-                alt={photo.alt}
-                width={photo.width}
-                height={photo.height}
-                unoptimized
-                loading={rowIndex < 1 && index < 3 ? "eager" : "lazy"}
-                fetchPriority={rowIndex === 0 && index === 0 ? "high" : "auto"}
-                className="photograph"
-              />
-            );
+          {row.map((tile, index) => {
+            const { photo, project, key } = tile;
+            const eager = rowIndex === 0 && index < 3;
+            const priority = rowIndex === 0 && index === 0;
             return project ? (
-              <a
-                key={key}
-                className="project-tile"
-                href={`#project/${project.slug}`}
-                aria-label={`View ${project.title}`}
-              >
-                {image}
-                <span className="project-label">{project.title}</span>
-              </a>
+              <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} />
             ) : (
-              <figure className="gallery-tile" key={key}>{image}</figure>
+              <figure className="gallery-tile" key={key}>
+                <Image
+                  src={photo.src}
+                  alt={photo.alt}
+                  width={photo.width}
+                  height={photo.height}
+                  unoptimized
+                  loading={eager ? "eager" : "lazy"}
+                  fetchPriority={priority ? "high" : "auto"}
+                  className="photograph"
+                />
+              </figure>
             );
           })}
         </div>
@@ -124,6 +179,15 @@ function Mosaic({ tiles, detail = false }: { tiles: Tile[]; detail?: boolean }) 
 function closeOverlay() {
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
   window.dispatchEvent(new Event("hashchange"));
+}
+
+function returnToPortfolio(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+  event.preventDefault();
+  closeOverlay();
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
+  });
 }
 
 export default function Portfolio({ projects }: { projects: Project[] }) {
@@ -162,9 +226,9 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
   return (
     <>
       <header className="site-header">
-        <a className="wordmark" href="#" aria-label="Luna Harst — portfolio">Luna Harst</a>
+        <Link className="wordmark" href="/" onClick={returnToPortfolio} aria-label="Luna Harst — portfolio">Luna Harst</Link>
         <nav aria-label="Main navigation" className="navigation">
-          <a href="#" aria-current={!isOpen ? "page" : undefined}>Portfolio</a>
+          <Link href="/" onClick={returnToPortfolio} aria-current={!isOpen ? "page" : undefined}>Portfolio</Link>
           <a href="#about">About</a>
           <a href="#contact">Contact</a>
         </nav>
@@ -189,7 +253,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
         {isOpen && (
           <div className="overlay-shell">
             <header className="overlay-header">
-              <a href="#" className="overlay-brand" onClick={(event) => { event.preventDefault(); closeOverlay(); }}>Luna Harst</a>
+              <Link href="/" className="overlay-brand" onClick={returnToPortfolio}>Luna Harst</Link>
               <button ref={closeRef} className="close-button" onClick={closeOverlay} aria-label="Close and return to portfolio">
                 <span>Close</span>
                 <span className="close-icon" aria-hidden="true" />

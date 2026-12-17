@@ -486,11 +486,11 @@ a:focus-visible, button:focus-visible {
   padding: 0;
   border: 0;
   overflow: hidden;
-  background: #181715;
-  color: #faf9f7;
-  color-scheme: dark;
+  background: #fff;
+  color: var(--ink);
+  color-scheme: light;
 }
-.photo-viewer::backdrop { background: #181715; }
+.photo-viewer::backdrop { background: #fff; }
 .photo-viewer-shell {
   width: 100%;
   height: 100%;
@@ -505,7 +505,7 @@ a:focus-visible, button:focus-visible {
   min-height: 58px;
   padding: 7px var(--space);
   padding-top: max(7px, env(safe-area-inset-top));
-  border-bottom: 1px solid rgb(255 255 255 / .18);
+  border-bottom: 1px solid var(--line);
   flex: 0 0 auto;
 }
 .photo-viewer-header h2 {
@@ -517,7 +517,7 @@ a:focus-visible, button:focus-visible {
   text-overflow: ellipsis;
 }
 .photo-viewer-count {
-  color: rgb(255 255 255 / .74);
+  color: var(--muted);
   font: 400 12px/1 var(--sans);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -558,7 +558,7 @@ a:focus-visible, button:focus-visible {
 }
 .photo-viewer-track:not([data-viewer-ready]) { visibility: hidden; }
 .photo-viewer-track::-webkit-scrollbar { display: none; }
-.photo-viewer-track:focus-visible { outline: 1px solid rgb(255 255 255 / .6); outline-offset: -2px; }
+.photo-viewer-track:focus-visible { outline: 1px solid var(--muted); outline-offset: -2px; }
 .photo-viewer-track[data-dragging] { scroll-snap-type: none; cursor: grabbing; }
 .photo-viewer-slide {
   display: grid;
@@ -568,7 +568,7 @@ a:focus-visible, button:focus-visible {
   min-width: 0;
   height: 100%;
   margin: 0;
-  padding: 8px 46px max(8px, env(safe-area-inset-bottom));
+  padding: 8px clamp(56px, 5vw, 88px) max(8px, env(safe-area-inset-bottom));
   scroll-snap-align: center;
   scroll-snap-stop: always;
   overflow: hidden;
@@ -594,7 +594,7 @@ a:focus-visible, button:focus-visible {
   border: 0;
   padding: 0;
   background: transparent;
-  color: #faf9f7;
+  color: var(--ink);
   cursor: pointer;
   font: 400 24px/1 var(--sans);
   opacity: .74;
@@ -603,7 +603,7 @@ a:focus-visible, button:focus-visible {
 .photo-viewer-arrow:hover, .photo-viewer-arrow:focus-visible { opacity: 1; }
 .photo-viewer-prev { left: 1px; }
 .photo-viewer-next { right: 1px; }
-.photo-viewer button:focus-visible { outline-color: #faf9f7; outline-offset: -2px; }
+.photo-viewer button:focus-visible { outline-color: var(--ink); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) {
   .photo-viewer-track { cursor: grab; }
   .photo-viewer-track[data-dragging] { cursor: grabbing; }
@@ -613,6 +613,6 @@ a:focus-visible, button:focus-visible {
   .photo-viewer-header h2 { font-size: 21px; }
   .photo-viewer-count { font-size: 11px; }
   .photo-viewer-close { gap: 6px; }
-  .photo-viewer-slide { padding: 0 0 env(safe-area-inset-bottom); }
+  .photo-viewer-slide { padding: 0 12px env(safe-area-inset-bottom); }
   .photo-viewer-arrow { display: none; }
 }

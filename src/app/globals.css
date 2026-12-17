@@ -5,7 +5,7 @@
   --line: #ddd9d3;
   --space: clamp(16px, 2.1vw, 34px);
   --gap: 12px;
-  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --display: "Times New Roman", Times, "Liberation Serif", serif;
   --sans: Arial, Helvetica, sans-serif;
 }
 

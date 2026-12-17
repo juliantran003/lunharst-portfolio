@@ -327,15 +327,22 @@ function Mosaic({ tiles, detail = false, onPreviewActivity, onPhotoOpen }: {
     const rows = makeRows(tiles, width, true);
     return (
       <div className="mosaic detail-mosaic" ref={root}>
-        {rows.map((row, rowIndex) => (
-          <div
-            className="mosaic-row"
-            key={row.map(({ key }) => key).join("|")}
-            style={{ gridTemplateColumns: row.map((tile) => `${ratio(tile)}fr`).join(" ") }}
-          >
-            {row.map((tile, index) => renderTile(tile, rowIndex === 0, rowIndex === 0 && index === 0))}
-          </div>
-        ))}
+        {rows.map((row, rowIndex) => {
+          // Fractional tracks totaling less than 1fr only fill part of the
+          // available width (e.g. one portrait image). Normalize the weights
+          // so every row fills its container without cropping photographs.
+          const totalRatio = row.reduce((sum, tile) => sum + ratio(tile), 0);
+          const columns = row.map((tile) => `minmax(0, ${100 * ratio(tile) / totalRatio}fr)`).join(" ");
+          return (
+            <div
+              className="mosaic-row"
+              key={row.map(({ key }) => key).join("|")}
+              style={{ gridTemplateColumns: columns }}
+            >
+              {row.map((tile, index) => renderTile(tile, rowIndex === 0, rowIndex === 0 && index === 0))}
+            </div>
+          );
+        })}
       </div>
     );
   }

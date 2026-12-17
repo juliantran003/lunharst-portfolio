@@ -97,7 +97,7 @@ a:focus-visible, button:focus-visible {
   aspect-ratio: 0.72;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: clamp(16px, 2.6vw, 34px);
   padding: clamp(18px, 2.4vw, 38px);
@@ -145,13 +145,35 @@ a:focus-visible, button:focus-visible {
 .project-tile:nth-child(3) .photograph { transition-delay: .08s; }
 .project-tile:nth-child(4) .photograph { transition-delay: .12s; }
 .project-tile:nth-child(5) .photograph { transition-delay: .16s; }
+.project-tile .hover-mosaic {
+  position: absolute;
+  inset: 0;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.022);
+  transition: opacity .42s ease, transform .55s ease-out;
+  pointer-events: none;
+}
+.project-tile:hover .hover-mosaic.is-ready,
+.project-tile:focus-visible .hover-mosaic.is-ready {
+  opacity: 1;
+  transform: scale(1);
+}
+.project-tile::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
 .project-tile::after {
   content: "";
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: rgb(255 255 255 / .73);
-  border: 1px solid #000;
+  background: rgb(255 255 255 / .48);
+  border: 1px solid var(--line);
   opacity: 0;
   transition: opacity .32s ease;
   pointer-events: none;
@@ -276,12 +298,13 @@ a:focus-visible, button:focus-visible {
 }
 @media (hover: none), (pointer: coarse) {
   .wordmark-texture.is-active { opacity: 0; }
+  .project-tile .hover-mosaic { display: none; }
   .project-tile::after, .project-tile:hover::after { opacity: 0; }
   .project-label {
     inset: auto 0 0;
     padding: 6px 8px;
     background: rgb(255 255 255 / .84);
-    border-top: 1px solid #000;
+    border-top: 1px solid var(--line);
     font-size: 17px;
     opacity: 1;
   }

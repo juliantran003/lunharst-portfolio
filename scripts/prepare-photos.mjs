@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { unzipSync } from "fflate";
+import { prepareHoverMosaics } from "./prepare-hover-mosaics.mjs";
 
 // The optimized WebPs are losslessly stored in small ZIP bundles in Git.
 // Extract them as ordinary public assets before each development/production build.
@@ -26,3 +27,6 @@ for (const image of expected) {
   if (!seen.has(image)) throw new Error(`Missing gallery asset: ${image}`);
 }
 console.log(`Prepared ${seen.size} photographs and previews for ${projects.length} projects.`);
+
+const crops = JSON.parse(await readFile(join(root, "src", "data", "preview-crops.json"), "utf8"));
+await prepareHoverMosaics(projects, destination, crops);

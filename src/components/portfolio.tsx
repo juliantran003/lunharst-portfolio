@@ -40,6 +40,7 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
   const ref = useRef<HTMLAnchorElement>(null);
   const [entered, setEntered] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [mosaicLoaded, setMosaicLoaded] = useState(false);
   const crop = previewCrops[project.slug];
   const source = photo.preview || photo.src;
 
@@ -97,6 +98,19 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
           top: `${-100 * crop.top / vertical}%`,
         } : undefined}
       />
+      {project.images.length > 1 && (
+        <Image
+          src={`/photos/${project.slug}-hover.webp`}
+          alt=""
+          aria-hidden="true"
+          fill
+          unoptimized
+          loading="lazy"
+          fetchPriority="low"
+          onLoad={() => setMosaicLoaded(true)}
+          className={`hover-mosaic${mosaicLoaded ? " is-ready" : ""}`}
+        />
+      )}
       <span className="project-label">{project.title}</span>
     </a>
   );

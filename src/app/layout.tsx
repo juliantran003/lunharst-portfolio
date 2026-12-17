@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import "@fontsource/instrument-serif/400.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Lunharst Portfolio",
+  title: "Luna Harst — Photographer",
+  description: "Photography portfolio by Luna Harst.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

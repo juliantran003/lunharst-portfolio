@@ -1,10 +1,10 @@
-# Lunharst Portfolio
+# Luna Harst — Photography Portfolio
 
-A blank Next.js portfolio foundation. No site content or visual design has been added yet.
+A responsive Next.js photography portfolio with 40 projects and 306 photographs.
 
 ## Local development
 
-Use Node.js 22 and npm.
+Use Node.js 22 and npm:
 
 ```sh
 npm ci
@@ -13,6 +13,15 @@ npm run dev
 
 Open http://localhost:3000.
 
+## Editing the portfolio
+
+- `src/data/projects.json` — project titles, first-image previews, ordered galleries, and optional descriptions/credits.
+- `src/data/profile.ts` — photographer name, biography, contact email and Instagram.
+- `public/photos/` — optimized WebP gallery photographs and smaller home-page previews.
+- `src/app/globals.css` — typography, spacing, responsive layout and transitions.
+
+The gallery order follows the photographer's filenames; the first numbered photograph is the cover. Project URLs use shareable hash links, so the overlays can be linked directly.
+
 ## Checks
 
 ```sh
@@ -20,6 +29,6 @@ npm run lint
 npm run build
 ```
 
-## Netlify
+## Deployment
 
-Import this GitHub repository into Netlify and select the main branch. The build command and publish directory are defined in netlify.toml. Netlify can then rebuild on subsequent pushes to the connected branch.
+Netlify builds the production site from the repository's `main` branch using `netlify.toml`.

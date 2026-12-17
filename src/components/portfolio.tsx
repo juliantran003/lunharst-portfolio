@@ -2,14 +2,19 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type CSSProperties } from "react";
 import type { Photograph, Project } from "@/data/projects";
 import { profile } from "@/data/profile";
 import { previewCrops } from "@/data/preview-crops";
+import hoverLayouts from "@/data/hover-layouts.json";
 
 type PhotoTile = { photo: Photograph; project?: Project; key: string; intro?: false };
 type Tile = PhotoTile | { intro: true; key: string };
 type PreviewActivity = (source: string) => void;
+type HoverCell = { left: number; top: number; width: number; height: number };
+type HoverLayout = { width: number; height: number; cells: HoverCell[] };
+const layouts: Record<string, HoverLayout> = hoverLayouts;
+const percent = (numerator: number, denominator: number) => `${100 * numerator / denominator}%`;
 
 const getHash = () => window.location.hash.slice(1);
 const subscribeHash = (fn: () => void) => {
@@ -43,6 +48,10 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
   const [mosaicLoaded, setMosaicLoaded] = useState(false);
   const crop = previewCrops[project.slug];
   const source = photo.preview || photo.src;
+  const layout = layouts[project.slug];
+  const firstCell = layout?.cells[0];
+  const mosaicSource = `/photos/${project.slug}-hover.webp`;
+  const canAnimate = Boolean(layout && layout.cells.length > 1 && mosaicLoaded && loaded && entered);
 
   useEffect(() => {
     const node = ref.current;
@@ -63,12 +72,22 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
 
   const horizontal = crop ? 1 - crop.left - crop.right : 1;
   const vertical = crop ? 1 - crop.top - crop.bottom : 1;
+  const tileStyle: CSSProperties = { aspectRatio: ratio(tile) };
+  if (layout && firstCell) {
+    Object.assign(tileStyle, {
+      "--cover-left": percent(firstCell.left, layout.width),
+      "--cover-top": percent(firstCell.top, layout.height),
+      "--cover-width": percent(firstCell.width, layout.width),
+      "--cover-height": percent(firstCell.height, layout.height),
+      "--cover-position-y": ratio(tile) < 1 && firstCell.width / firstCell.height > ratio(tile) ? "0%" : "50%",
+    });
+  }
 
   return (
     <a
       ref={ref}
-      className="project-tile"
-      style={{ aspectRatio: ratio(tile) }}
+      className={`project-tile${canAnimate ? " mosaic-ready" : ""}`}
+      style={tileStyle}
       href={`#project/${project.slug}`}
       aria-label={`View ${project.title}`}
       onPointerEnter={(event) => {
@@ -81,35 +100,56 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
       onBlur={() => onPreviewActivity?.("")}
       onClick={() => onPreviewActivity?.("")}
     >
-      <Image
-        src={source}
-        alt={photo.alt}
-        width={photo.width}
-        height={photo.height}
-        unoptimized
-        loading={eager ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        onLoad={() => setLoaded(true)}
-        className={`photograph${entered && loaded ? " is-revealed" : ""}`}
-        style={crop ? {
-          width: `${100 / horizontal}%`,
-          height: `${100 / vertical}%`,
-          left: `${-100 * crop.left / horizontal}%`,
-          top: `${-100 * crop.top / vertical}%`,
-        } : undefined}
-      />
-      {project.images.length > 1 && (
+      <span className="cover-frame">
         <Image
-          src={`/photos/${project.slug}-hover.webp`}
-          alt=""
-          aria-hidden="true"
-          fill
+          src={source}
+          alt={photo.alt}
+          width={photo.width}
+          height={photo.height}
           unoptimized
-          loading="lazy"
-          fetchPriority="low"
-          onLoad={() => setMosaicLoaded(true)}
-          className={`hover-mosaic${mosaicLoaded ? " is-ready" : ""}`}
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          onLoad={() => setLoaded(true)}
+          className={`photograph${entered && loaded ? " is-revealed" : ""}`}
+          style={crop ? {
+            width: `${100 / horizontal}%`,
+            height: `${100 / vertical}%`,
+            left: `${-100 * crop.left / horizontal}%`,
+            top: `${-100 * crop.top / vertical}%`,
+          } : undefined}
         />
+      </span>
+      {layout && layout.cells.length > 1 && (
+        <>
+          <Image
+            src={mosaicSource}
+            alt=""
+            aria-hidden="true"
+            fill
+            unoptimized
+            loading="lazy"
+            fetchPriority="low"
+            onLoad={() => setMosaicLoaded(true)}
+            className="hover-mosaic-preloader"
+          />
+          {mosaicLoaded && layout.cells.slice(1).map((cell, index) => (
+            <span
+              className="hover-mosaic-cell"
+              aria-hidden="true"
+              key={index}
+              style={{
+                left: percent(cell.left, layout.width),
+                top: percent(cell.top, layout.height),
+                width: percent(cell.width, layout.width),
+                height: percent(cell.height, layout.height),
+                backgroundImage: `url("${mosaicSource}")`,
+                backgroundSize: `${percent(layout.width, cell.width)} ${percent(layout.height, cell.height)}`,
+                backgroundPosition: `${layout.width === cell.width ? "0%" : percent(cell.left, layout.width - cell.width)} ${layout.height === cell.height ? "0%" : percent(cell.top, layout.height - cell.height)}`,
+                "--reveal-delay": `${330 + index * 68}ms`,
+              } as CSSProperties}
+            />
+          ))}
+        </>
       )}
       <span className="project-label">{project.title}</span>
     </a>
@@ -159,6 +199,74 @@ function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
   return rows;
 }
 
+type MosaicColumn = { tiles: Tile[]; width: number };
+type MosaicBand = MosaicColumn[];
+
+// Build flush, interlocking bands of tall photographs and shorter stacks.
+// A stack's height is width × the sum of inverse aspect ratios, plus its
+// gutters; solving for a common band height keeps every cover undistorted.
+function makeBands(tiles: Tile[], width: number, gap: number): MosaicBand[] {
+  if (!tiles.length) return [];
+  if (width < 560 && tiles[0].intro) {
+    return [[{ tiles: [tiles[0]], width }], ...makeBands(tiles.slice(1), width, gap)];
+  }
+  const patterns = width < 560
+    ? [[1, 2], [2, 1], [1, 1], [1]]
+    : width < 940
+      ? [[1, 2], [2, 1], [1, 2, 1], [2, 1, 1], [1, 1, 2], [1, 1, 1], [1, 1], [1]]
+      : [[1, 2, 1], [2, 1, 1], [1, 1, 2], [1, 2, 2], [2, 1, 2], [2, 2, 1],
+          [1, 2, 1, 1], [1, 1, 2, 1], [1, 1, 1, 2], [2, 1, 1, 1], [1, 2, 1, 2],
+          [2, 1, 2, 1], [1, 1, 1], [1, 1], [1]];
+  const target = width < 560 ? width * .78 : width < 940 ? width * .53 : Math.min(630, width * .415);
+  const minWidth = Math.min(width * .25, width < 940 ? 138 : 170);
+  const n = tiles.length;
+  const costs = Array<number>(n + 1).fill(Infinity);
+  const choices: { band: MosaicBand; next: number }[] = [];
+  costs[n] = 0;
+
+  for (let i = n - 1; i >= 0; i--) {
+    for (let patternIndex = 0; patternIndex < patterns.length; patternIndex++) {
+      const pattern = patterns[patternIndex];
+      const count = pattern.reduce((sum, num) => sum + num, 0);
+      if (i + count > n || (tiles[i].intro && pattern[0] !== 1)) continue;
+      let cursor = i;
+      const groups = pattern.map((num) => {
+        const group = tiles.slice(cursor, cursor + num);
+        cursor += num;
+        return group;
+      });
+      const sums = groups.map((group) => group.reduce((sum, tile) => sum + 1 / ratio(tile), 0));
+      const available = width - gap * (groups.length - 1);
+      const height = (available + groups.reduce((sum, group, j) => sum + (group.length - 1) * gap / sums[j], 0))
+        / sums.reduce((sum, value) => sum + 1 / value, 0);
+      const columns = groups.map((group, j) => ({
+        tiles: group,
+        width: (height - (group.length - 1) * gap) / sums[j],
+      }));
+      if (columns.some((column) => column.width <= 0)) continue;
+      const rhythm = width >= 940 ? [1.22, .90, 1.08, .86, 1.16][i % 5] : 1;
+      const desired = tiles[i].intro ? target * (width >= 940 ? 1.25 : 1.1) : target * rhythm;
+      let cost = Math.pow(Math.log(height / desired), 2);
+      if (!pattern.some((num) => num > 1)) cost += .28;
+      if (width >= 940 && pattern.length !== (rhythm > 1.05 ? 3 : 4)) cost += .10;
+      if (pattern.length === 1 && n > 1) cost += .65;
+      for (const column of columns) {
+        if (column.width < minWidth) cost += 1.4 * Math.pow((minWidth - column.width) / minWidth, 2);
+        if (width >= 940 && column.width > width * .49) cost += .35;
+      }
+      // Deterministic variation breaks ties without reshuffling projects.
+      cost += .025 * ((i * 17 + patternIndex * 31) % 11) / 11;
+      if (cost + costs[i + count] < costs[i]) {
+        costs[i] = cost + costs[i + count];
+        choices[i] = { band: columns, next: i + count };
+      }
+    }
+  }
+  const bands: MosaicBand[] = [];
+  for (let i = 0; i < n; i = choices[i].next) bands.push(choices[i].band);
+  return bands;
+}
+
 function Mosaic({ tiles, detail = false, onPreviewActivity }: {
   tiles: Tile[];
   detail?: boolean;
@@ -166,55 +274,80 @@ function Mosaic({ tiles, detail = false, onPreviewActivity }: {
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(detail ? 950 : 1280);
+  const [gap, setGap] = useState(12);
 
   useEffect(() => {
     const node = root.current;
     if (!node) return;
-    const measure = () => setWidth(Math.max(1, Math.round(node.clientWidth)));
+    const measure = () => {
+      setWidth(Math.max(1, Math.round(node.clientWidth)));
+      setGap(parseFloat(getComputedStyle(node).rowGap) || 12);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
 
-  const rows = makeRows(tiles, width, detail);
+  const renderTile = (tile: Tile, eager: boolean, priority: boolean) => {
+    if (tile.intro) return (
+      <section className="intro-tile" key={tile.key} aria-label="About Luna Harst">
+        <p className="intro-bio">{profile.bio}</p>
+        <p className="intro-attribution">{profile.attribution}</p>
+      </section>
+    );
+    const { photo, project, key } = tile;
+    return project ? (
+      <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} onPreviewActivity={onPreviewActivity} />
+    ) : (
+      <figure className="gallery-tile" key={key}>
+        <Image
+          src={photo.src}
+          alt={photo.alt}
+          width={photo.width}
+          height={photo.height}
+          unoptimized
+          loading={eager ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          className="photograph"
+        />
+      </figure>
+    );
+  };
 
+  if (detail) {
+    const rows = makeRows(tiles, width, true);
+    return (
+      <div className="mosaic detail-mosaic" ref={root}>
+        {rows.map((row, rowIndex) => (
+          <div
+            className="mosaic-row"
+            key={row.map(({ key }) => key).join("|")}
+            style={{ gridTemplateColumns: row.map((tile) => `${ratio(tile)}fr`).join(" ") }}
+          >
+            {row.map((tile, index) => renderTile(tile, rowIndex === 0, rowIndex === 0 && index === 0))}
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const bands = makeBands(tiles, width, gap);
+  const firstPhoto = tiles.find((tile) => !tile.intro)?.key;
+  const firstImageBand = bands.findIndex((band) => band.some((column) => column.tiles.some((tile) => !tile.intro)));
   return (
-    <div className={detail ? "mosaic detail-mosaic" : "mosaic"} ref={root}>
-      {rows.map((row, rowIndex) => (
+    <div className="mosaic landing-mosaic" ref={root}>
+      {bands.map((band, bandIndex) => (
         <div
-          className="mosaic-row"
-          key={row.map(({ key }) => key).join("|")}
-          style={{ gridTemplateColumns: row.map((tile) => `${ratio(tile)}fr`).join(" ") }}
+          className="mosaic-band"
+          key={band.flatMap((column) => column.tiles.map(({ key }) => key)).join("|")}
+          style={{ gridTemplateColumns: band.map((column) => `minmax(0,${column.width}fr)`).join(" ") }}
         >
-          {row.map((tile, index) => {
-            if (tile.intro) return (
-              <section className="intro-tile" key={tile.key} aria-label="About Luna Harst">
-                <p className="intro-bio">{profile.bio}</p>
-                <p className="intro-attribution">{profile.attribution}</p>
-              </section>
-            );
-            const { photo, project, key } = tile;
-            const introInOwnRow = tiles[0].intro === true && rows[0].length === 1;
-            const eager = rowIndex === (introInOwnRow ? 1 : 0);
-            const priority = eager && index === (tiles[0].intro && !introInOwnRow ? 1 : 0);
-            return project ? (
-              <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} onPreviewActivity={onPreviewActivity} />
-            ) : (
-              <figure className="gallery-tile" key={key}>
-                <Image
-                  src={photo.src}
-                  alt={photo.alt}
-                  width={photo.width}
-                  height={photo.height}
-                  unoptimized
-                  loading={eager ? "eager" : "lazy"}
-                  fetchPriority={priority ? "high" : "auto"}
-                  className="photograph"
-                />
-              </figure>
-            );
-          })}
+          {band.map((column) => (
+            <div className="mosaic-stack" key={column.tiles.map(({ key }) => key).join("|")}>
+              {column.tiles.map((tile) => renderTile(tile, bandIndex === firstImageBand, tile.key === firstPhoto))}
+            </div>
+          ))}
         </div>
       ))}
     </div>

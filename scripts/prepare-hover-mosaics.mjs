@@ -108,6 +108,7 @@ const scanCrops = {
 };
 
 export async function prepareHoverMosaics(projects, destination, crops) {
+  const layouts = {};
   for (const project of projects) {
     if (!project.images.length) continue;
     const coverCrop = crops[project.slug];
@@ -123,6 +124,7 @@ export async function prepareHoverMosaics(projects, destination, crops) {
       return withCrop(image, crop);
     }));
     const cells = plan(selected, width, height, gap);
+    layouts[project.slug] = { width, height, cells: cells.map(({ left, top, width, height }) => ({ left, top, width, height })) };
     const layers = await Promise.all(cells.map(async (cell) => ({
       input: await sharp(join(destination, basename(cell.image.src)))
         .extract(cell.image.extract)
@@ -142,4 +144,5 @@ export async function prepareHoverMosaics(projects, destination, crops) {
       .toFile(join(destination, `${project.slug}-hover.webp`));
   }
   console.log(`Prepared ${projects.length} lightweight hover mosaics.`);
+  return layouts;
 }

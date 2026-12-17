@@ -29,4 +29,5 @@ for (const image of expected) {
 console.log(`Prepared ${seen.size} photographs and previews for ${projects.length} projects.`);
 
 const crops = JSON.parse(await readFile(join(root, "src", "data", "preview-crops.json"), "utf8"));
-await prepareHoverMosaics(projects, destination, crops);
+const layouts = await prepareHoverMosaics(projects, destination, crops);
+await writeFile(join(root, "src", "data", "hover-layouts.json"), JSON.stringify(layouts) + "\n");

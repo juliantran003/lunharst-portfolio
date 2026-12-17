@@ -11,6 +11,7 @@
     "prebuild": "node scripts/prepare-photos.mjs"
   },
   "dependencies": {
+    "@fontsource/instrument-serif": "5.3.1",
     "fflate": "0.8.4",
     "next": "16.5.3",
     "react": "19.3.1",

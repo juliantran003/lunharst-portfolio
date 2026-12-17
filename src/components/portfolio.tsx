@@ -26,7 +26,7 @@ function ratio(photo: Photograph) {
 function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
   if (!tiles.length) return [];
   const gap = width < 600 ? 8 : 12;
-  const maxCount = width < 560 ? 2 : width < 940 ? 3 : detail ? 3 : 4;
+  const maxCount = width < 560 ? 2 : width < 940 ? 3 : detail ? 3 : 5;
   const target = width < 560 ? 215 : width < 940 ? 260 : detail ? 320 : Math.min(420, width * 0.29);
   const n = tiles.length;
   const costs = Array<number>(n + 1).fill(Infinity);
@@ -34,15 +34,23 @@ function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
   costs[n] = 0;
   for (let i = n - 1; i >= 0; i--) {
     let sum = 0;
+    // An editorial 3/5/4 tile cadence creates a mix of generous and compact
+    // rows without cropping photographs, while the optimizer adjusts to their ratios.
+    const editorial = width >= 940 && !detail;
+    const phase = i % 12;
+    const idealCount = phase < 3 ? 3 : phase < 8 ? 5 : 4;
+    const rowTarget = editorial
+      ? Math.min(640, width * (idealCount === 3 ? 0.40 : idealCount === 5 ? 0.24 : 0.30))
+      : target;
     for (let count = 1; count <= maxCount && i + count <= n; count++) {
       sum += ratio(tiles[i + count - 1].photo);
       const h = (width - gap * (count - 1)) / sum;
-      const heightPenalty = Math.pow(Math.log(Math.max(h, 1) / target), 2);
-      let penalty = heightPenalty;
+      const heightPenalty = Math.pow(Math.log(Math.max(h, 1) / rowTarget), 2);
+      let penalty = heightPenalty + (editorial ? 0.035 * Math.pow(count - idealCount, 2) : 0);
       if (width >= 940 && count === 1 && ratio(tiles[i].photo) < 1.3) penalty += 1.2;
       if (width < 560 && count === 1 && ratio(tiles[i].photo) < 0.9) penalty += 0.16;
-      if (h < target * 0.57) penalty += 0.2;
-      if (h > target * 1.6) penalty += 0.35;
+      if (h < rowTarget * 0.57) penalty += 0.2;
+      if (h > rowTarget * 1.6) penalty += 0.35;
       if (i + count === n && count === 1 && width > 560) penalty += 0.22;
       if (penalty + costs[i + count] < costs[i]) {
         costs[i] = penalty + costs[i + count];

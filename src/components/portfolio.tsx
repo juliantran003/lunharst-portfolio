@@ -7,6 +7,7 @@ import type { Photograph, Project } from "@/data/projects";
 import { profile } from "@/data/profile";
 import { previewCrops } from "@/data/preview-crops";
 import MobileProjectSelector from "./mobile-project-selector";
+import PhotoLightbox from "./photo-lightbox";
 
 type PhotoTile = { photo: Photograph; project?: Project; key: string; intro?: false };
 type Tile = PhotoTile | { intro: true; key: string };
@@ -265,10 +266,11 @@ function makeMasonry(tiles: Tile[], width: number, gap: number): Masonry {
   return { placements, height: top - gap };
 }
 
-function Mosaic({ tiles, detail = false, onPreviewActivity }: {
+function Mosaic({ tiles, detail = false, onPreviewActivity, onPhotoOpen }: {
   tiles: Tile[];
   detail?: boolean;
   onPreviewActivity?: PreviewActivity;
+  onPhotoOpen?: (photo: Photograph, trigger: HTMLButtonElement) => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(detail ? 950 : 1280);
@@ -300,16 +302,23 @@ function Mosaic({ tiles, detail = false, onPreviewActivity }: {
       <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} onPreviewActivity={onPreviewActivity} />
     ) : (
       <figure className="gallery-tile" key={key}>
-        <Image
-          src={photo.src}
-          alt={photo.alt}
-          width={photo.width}
-          height={photo.height}
-          unoptimized
-          loading={eager ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : "auto"}
-          className="photograph"
-        />
+        <button
+          type="button"
+          className="gallery-photo-button"
+          aria-label={`Enlarge ${photo.alt}`}
+          onClick={event => onPhotoOpen?.(photo, event.currentTarget)}
+        >
+          <Image
+            src={photo.src}
+            alt={photo.alt}
+            width={photo.width}
+            height={photo.height}
+            unoptimized
+            loading={eager ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
+            className="photograph"
+          />
+        </button>
       </figure>
     );
   };
@@ -346,6 +355,32 @@ function Mosaic({ tiles, detail = false, onPreviewActivity }: {
         ))}
       </div>
     </div>
+  );
+}
+
+function ProjectGallery({ project }: { project: Project }) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const closeViewer = () => {
+    setViewerIndex(null);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  };
+  return (
+    <>
+      <Mosaic
+        detail
+        tiles={project.images.map(photo => ({ photo, key: photo.src }))}
+        onPhotoOpen={(photo, button) => {
+          const index = project.images.findIndex(image => image.src === photo.src);
+          if (index < 0) return;
+          trigger.current = button;
+          setViewerIndex(index);
+        }}
+      />
+      {viewerIndex !== null && (
+        <PhotoLightbox project={project} initialIndex={viewerIndex} onClose={closeViewer} />
+      )}
+    </>
   );
 }
 
@@ -448,7 +483,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
         ref={dialogRef}
         className="overlay"
         aria-labelledby="overlay-title"
-        onCancel={(event) => { event.preventDefault(); closeOverlay(); }}
+        onCancel={(event) => { if (event.target !== event.currentTarget) return; event.preventDefault(); closeOverlay(); }}
       >
         {isOpen && (
           <div className="overlay-shell">
@@ -471,7 +506,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
                     <p className="image-count">{project.images.length} {project.images.length === 1 ? "image" : "images"}</p>
                   </aside>
                   <div className="project-gallery">
-                    <Mosaic key={project.slug} detail tiles={project.images.map((photo) => ({ photo, key: photo.src }))} />
+                    <ProjectGallery key={project.slug} project={project} />
                     <nav className="project-navigation" aria-label="Browse projects">
                       {previous ? <a href={`#project/${previous.slug}`}><span>Previous project</span>{previous.title}</a> : <span />}
                       {next ? <a href={`#project/${next.slug}`}><span>Next project</span>{next.title}</a> : <span />}

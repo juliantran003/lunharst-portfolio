@@ -92,9 +92,11 @@ a:focus-visible, button:focus-visible {
 }
 .portfolio { padding: var(--gap) var(--gap) 24px; min-height: 60vh; }
 .mosaic { display: flex; flex-direction: column; gap: var(--gap); width: 100%; }
-.mosaic-row, .mosaic-band { display: grid; gap: var(--gap); align-items: start; }
-.mosaic-stack { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.mosaic-stack > * { flex: 0 0 auto; min-width: 0; }
+.mosaic-row { display: grid; gap: var(--gap); align-items: start; }
+.masonry-field { position: relative; width: 100%; }
+.masonry-item { position: absolute; min-width: 0; }
+.masonry-field .masonry-item:nth-child(3n + 2) .photograph { transition-delay: .04s; }
+.masonry-field .masonry-item:nth-child(3n) .photograph { transition-delay: .08s; }
 .intro-tile {
   aspect-ratio: 0.72;
   display: flex;
@@ -133,16 +135,6 @@ a:focus-visible, button:focus-visible {
   transition: transform .55s cubic-bezier(.2,.65,.3,1), filter .4s ease;
 }
 .project-tile { background: var(--line); }
-.project-tile .cover-frame {
-  position: absolute;
-  z-index: 1;
-  inset: 0 auto auto 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  transition: width .35s cubic-bezier(.22,.7,.28,1), height .35s cubic-bezier(.22,.7,.28,1),
-    left .35s cubic-bezier(.22,.7,.28,1), top .35s cubic-bezier(.22,.7,.28,1);
-}
 .project-tile .photograph {
   position: absolute;
   inset: 0 auto auto 0;
@@ -151,40 +143,25 @@ a:focus-visible, button:focus-visible {
   max-width: none;
   object-fit: cover;
   opacity: 0;
-  transition: opacity .65s ease-out, object-position .35s ease-out;
+  transition: opacity .65s ease-out;
 }
 .project-tile .photograph.is-revealed { opacity: 1; }
 .project-tile:nth-child(2) .photograph { transition-delay: .04s; }
 .project-tile:nth-child(3) .photograph { transition-delay: .08s; }
 .project-tile:nth-child(4) .photograph { transition-delay: .12s; }
 .project-tile:nth-child(5) .photograph { transition-delay: .16s; }
-.project-tile .hover-mosaic-preloader {
-  opacity: 0;
-  pointer-events: none;
-}
-.project-tile .hover-mosaic-cell {
+.project-tile .hover-mosaic {
   position: absolute;
-  z-index: 0;
-  background-repeat: no-repeat;
+  inset: 0;
+  z-index: 1;
+  object-fit: contain;
+  background: var(--line);
   opacity: 0;
-  transition: opacity .16s ease-out;
   pointer-events: none;
+  transition: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .project-tile.mosaic-ready:is(:hover, :focus-visible) .cover-frame {
-    left: var(--cover-left);
-    top: var(--cover-top);
-    width: var(--cover-width);
-    height: var(--cover-height);
-  }
-  .project-tile.mosaic-ready:is(:hover, :focus-visible) .photograph {
-    object-position: 50% var(--cover-position-y);
-    transition-delay: 0s;
-  }
-  .project-tile.mosaic-ready:is(:hover, :focus-visible) .hover-mosaic-cell {
-    opacity: 1;
-    transition: opacity .21s ease-out var(--reveal-delay);
-  }
+  .project-tile:is(:hover, :focus-visible) .hover-mosaic.is-ready { opacity: 1; }
 }
 .project-tile::before {
   content: "";
@@ -202,7 +179,7 @@ a:focus-visible, button:focus-visible {
   background: rgb(255 255 255 / .48);
   border: 1px solid var(--line);
   opacity: 0;
-  transition: opacity .32s ease;
+  transition: none;
   pointer-events: none;
 }
 .project-label {
@@ -215,7 +192,7 @@ a:focus-visible, button:focus-visible {
   color: #000;
   font: 400 clamp(18px, 1.65vw, 27px)/1.06 var(--display);
   opacity: 0;
-  transition: opacity .32s ease;
+  transition: none;
   text-align: center;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -325,7 +302,7 @@ a:focus-visible, button:focus-visible {
 }
 @media (hover: none), (pointer: coarse) {
   .wordmark-texture.is-active { opacity: 0; }
-  .project-tile .hover-mosaic-preloader, .project-tile .hover-mosaic-cell { display: none; }
+  .project-tile .hover-mosaic { display: none; }
   .project-tile::after, .project-tile:hover::after { opacity: 0; }
   .project-label {
     inset: auto 0 0;

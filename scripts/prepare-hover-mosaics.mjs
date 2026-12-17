@@ -10,46 +10,74 @@ function selections(images) {
   );
 }
 
-function partitions(images) {
-  if (!images.length) return [[]];
-  return Array.from({ length: Math.min(3, images.length) }, (_, index) => index + 1)
-    .flatMap((count) => partitions(images.slice(count)).map((rows) => [images.slice(0, count), ...rows]));
+// A slicing layout is composed of adjacent horizontal or vertical groups.
+// Every node has an affine height H(W) = aW + b, accounting for its gutters.
+// This lets us pack photos without stretching them or cutting into subjects.
+function packingTrees(images, gap) {
+  if (images.length === 1) {
+    const image = images[0];
+    return [{ image, a: image.height / image.width, b: 0 }];
+  }
+  const trees = [];
+  for (let split = 1; split < images.length; split++) {
+    for (const first of packingTrees(images.slice(0, split), gap)) {
+      for (const second of packingTrees(images.slice(split), gap)) {
+        trees.push({ first, second, axis: "vertical", a: first.a + second.a, b: first.b + second.b + gap });
+        const a = 1 / (1 / first.a + 1 / second.a);
+        trees.push({
+          first, second, axis: "horizontal", a,
+          b: a * (first.b / first.a + second.b / second.a - gap),
+        });
+      }
+    }
+  }
+  return trees;
+}
+
+function place(tree, left, top, width, gap, cells) {
+  const height = tree.a * width + tree.b;
+  if (width <= 0 || height <= 0) return false;
+  if (tree.image) {
+    cells.push({ image: tree.image, left, top, width, height });
+    return true;
+  }
+  if (tree.axis === "vertical") {
+    const firstHeight = tree.first.a * width + tree.first.b;
+    return place(tree.first, left, top, width, gap, cells)
+      && place(tree.second, left, top + firstHeight + gap, width, gap, cells);
+  }
+  const firstWidth = (height - tree.first.b) / tree.first.a;
+  return place(tree.first, left, top, firstWidth, gap, cells)
+    && place(tree.second, left + firstWidth + gap, top, width - firstWidth - gap, gap, cells);
 }
 
 function plan(images, width, height, gap) {
   let best;
-  for (const rows of partitions(images)) {
-    const sums = rows.map((row) => row.reduce((sum, image) => sum + image.width / image.height, 0));
-    const naturalHeights = rows.map((row, index) => (width - gap * (row.length - 1)) / sums[index]);
-    const available = height - gap * (rows.length - 1);
-    const scale = available / naturalHeights.reduce((sum, h) => sum + h, 0);
-    const sizes = naturalHeights.map((h) => h * scale);
-    // Prefer an evenly balanced contact sheet with minimal cropping.
-    let score = Math.abs(Math.log(scale)) * 2;
-    for (const size of sizes) {
-      const share = size / height;
-      if (share > 0.62) score += (share - 0.62) * 5;
-      if (share < 0.16) score += (0.16 - share) * 5;
+  // Keep the original cover and numbered order; a smaller selection is allowed
+  // only when it makes an appreciably better composition.
+  for (let mask = 0; mask < 2 ** (images.length - 1); mask++) {
+    const chosen = [images[0], ...images.slice(1).filter((_, index) => mask & (1 << index))];
+    if (chosen.length < Math.min(3, images.length)) continue;
+    for (const tree of packingTrees(chosen, gap)) {
+      const fitWidth = Math.min(width, (height - tree.b) / tree.a);
+      const fitHeight = tree.a * fitWidth + tree.b;
+      if (fitWidth <= 0 || fitHeight <= 0) continue;
+      const cells = [];
+      if (!place(tree, (width - fitWidth) / 2, (height - fitHeight) / 2, fitWidth, gap, cells)) continue;
+      // Favor nearly full coverage, legibility, and the larger selection.
+      const occupied = fitWidth * fitHeight / (width * height);
+      let score = 3.6 * (1 - Math.min(1, occupied)) + .11 * (images.length - chosen.length);
+      for (const cell of cells) {
+        const area = cell.width * cell.height / (width * height);
+        score += .055 * Math.pow(Math.log(Math.max(.001, area * chosen.length)), 2) / chosen.length;
+        if (area < .055) score += 4 * (.055 - area);
+        if (cell.width < width * .13 || cell.height < height * .13) score += .23;
+      }
+      if (!best || score < best.score) best = { cells, score };
     }
-    if (rows.length === 1 && images.length > 2) score += 1;
-    if (!best || score < best.score) best = { rows, sums, sizes, score };
   }
-  const cells = [];
-  let top = 0;
-  for (let r = 0; r < best.rows.length; r++) {
-    const row = best.rows[r];
-    const h = r === best.rows.length - 1 ? height - top : Math.round(best.sizes[r]);
-    const available = width - gap * (row.length - 1);
-    let left = 0;
-    for (let i = 0; i < row.length; i++) {
-      const image = row[i];
-      const w = i === row.length - 1 ? width - left : Math.round(available * (image.width / image.height) / best.sums[r]);
-      cells.push({ image, top, left, width: w, height: h });
-      left += w + gap;
-    }
-    top += h + gap;
-  }
-  return cells;
+  if (!best) throw new Error("Could not arrange hover photographs");
+  return best.cells;
 }
 
 // Identify only short, nearly uniform white or black edge bands ending at an
@@ -119,25 +147,37 @@ export async function prepareHoverMosaics(projects, destination, crops) {
     const gap = 4;
     const selected = await Promise.all(selections(project.images).map(async (image) => {
       const path = join(destination, basename(image.src));
-      const crop = image.src === project.cover.src && coverCrop
-        ? coverCrop : scanCrops[basename(image.src)] ?? await scanBorder(path);
+      const crop = image.src === project.cover.src
+        ? coverCrop ?? { top: 0, right: 0, bottom: 0, left: 0 }
+        : scanCrops[basename(image.src)] ?? await scanBorder(path);
       return withCrop(image, crop);
     }));
     const cells = plan(selected, width, height, gap);
-    layouts[project.slug] = { width, height, cells: cells.map(({ left, top, width, height }) => ({ left, top, width, height })) };
-    const layers = await Promise.all(cells.map(async (cell) => ({
-      input: await sharp(join(destination, basename(cell.image.src)))
+    const prepared = await Promise.all(cells.map(async (cell) => {
+      const boxWidth = Math.max(1, Math.floor(cell.width));
+      const boxHeight = Math.max(1, Math.floor(cell.height));
+      const { data: input, info } = await sharp(join(destination, basename(cell.image.src)))
         .extract(cell.image.extract)
-        .resize(cell.width, cell.height, {
-          fit: "cover",
-          // Keep heads in frame when portrait photographs become shorter cells.
-          position: cell.image.height > cell.image.width &&
-            cell.height / cell.width < cell.image.height / cell.image.width ? "north" : "centre",
-        })
-        .toBuffer(),
-      left: cell.left,
-      top: cell.top,
-    })));
+        .resize(boxWidth, boxHeight, { fit: "inside" })
+        .png({ compressionLevel: 1 })
+        .toBuffer({ resolveWithObject: true });
+      return {
+        input,
+        left: Math.round(cell.left + (cell.width - info.width) / 2),
+        top: Math.round(cell.top + (cell.height - info.height) / 2),
+        width: info.width,
+        height: info.height,
+        image: basename(cell.image.src),
+        sourceWidth: cell.image.width,
+        sourceHeight: cell.image.height,
+      };
+    }));
+    const layers = prepared.map(({ input, left, top }) => ({ input, left, top }));
+    layouts[project.slug] = {
+      width, height,
+      cells: prepared.map(({ left, top, width, height, image, sourceWidth, sourceHeight }) =>
+        ({ left, top, width, height, image, sourceWidth, sourceHeight })),
+    };
     await sharp({ create: { width, height, channels: 3, background: "#ddd9d3" } })
       .composite(layers)
       .webp({ quality: 79 })

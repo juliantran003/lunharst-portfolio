@@ -374,6 +374,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [wordmarkImage, setWordmarkImage] = useState("");
   const [wordmarkActive, setWordmarkActive] = useState(false);
+  const [mobileWordmarkImage, setMobileWordmarkImage] = useState(projects[0]?.cover.preview || projects[0]?.cover.src || "");
   const [selectorReset, setSelectorReset] = useState(0);
   const goToPortfolio = (event: MouseEvent<HTMLAnchorElement>) => {
     returnToPortfolio(event, () => setSelectorReset(value => value + 1));
@@ -415,8 +416,13 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
           <span>Luna Harst</span>
           <span
             aria-hidden="true"
-            className={`wordmark-texture${wordmarkActive && !isOpen ? " is-active" : ""}`}
+            className={`wordmark-texture desktop-wordmark-texture${wordmarkActive && !isOpen ? " is-active" : ""}`}
             style={wordmarkImage ? { backgroundImage: `url("${wordmarkImage}")` } : undefined}
+          >Luna Harst</span>
+          <span
+            aria-hidden="true"
+            className={`wordmark-texture mobile-wordmark-texture${mobileWordmarkImage && !isOpen ? " is-active" : ""}`}
+            style={mobileWordmarkImage ? { backgroundImage: `url("${mobileWordmarkImage}")` } : undefined}
           >Luna Harst</span>
         </Link>
         <nav aria-label="Main navigation" className="navigation">
@@ -430,7 +436,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
         <div className="desktop-portfolio">
           <Mosaic tiles={coverTiles} onPreviewActivity={updateWordmark} />
         </div>
-        <MobileProjectSelector projects={projects} openSlug={project?.slug} resetKey={selectorReset} />
+        <MobileProjectSelector projects={projects} openSlug={project?.slug} resetKey={selectorReset} onSelectionChange={setMobileWordmarkImage} />
       </main>
 
       <footer className="site-footer">

@@ -68,6 +68,7 @@ a:focus-visible, button:focus-visible {
   transition: opacity .25s ease;
 }
 .wordmark-texture.is-active { opacity: 1; }
+.mobile-wordmark-texture { display: none; }
 .navigation { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 24px); }
 .navigation a, .site-footer a {
   position: relative;
@@ -326,11 +327,14 @@ a:focus-visible, button:focus-visible {
 @media (max-width: 740px) {
   body { height: 100svh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
   .site-header { flex: 0 0 auto; }
+  .desktop-wordmark-texture { display: none; }
+  .mobile-wordmark-texture { display: inline; }
+  .mobile-wordmark-texture.is-active { opacity: 1; }
   .portfolio { min-height: 0; flex: 1 1 0; padding: 0; display: flex; flex-direction: column; }
   .desktop-portfolio, .site-footer { display: none; }
   .mobile-project-selector {
     display: grid;
-    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
     grid-template-rows: auto minmax(0, 1fr);
     flex: 1 1 0;
     min-height: 0;
@@ -340,7 +344,7 @@ a:focus-visible, button:focus-visible {
   }
   .selector-viewport {
     grid-row: 2;
-    grid-column: 1;
+    grid-column: 2;
     min-height: 0;
     min-width: 0;
     container-type: size;
@@ -387,27 +391,26 @@ a:focus-visible, button:focus-visible {
     max-width: none;
     inset: 0 auto auto 0;
     object-fit: cover;
-    opacity: .82;
-    transition: opacity .18s ease;
   }
-  .selector-card.is-selected .selector-image,
-  .selector-card:focus-visible .selector-image { opacity: 1; }
   .selector-cover::after {
     content: "";
     position: absolute;
     inset: 0;
     border: 1px solid var(--line);
+    background-color: rgb(255 255 255 / .22);
+    transition: background-color .18s ease;
     pointer-events: none;
   }
+  .selector-card.is-selected .selector-cover::after { background-color: transparent; }
   .selector-card:focus-visible { outline-offset: -3px; }
   .selector-information {
     grid-row: 2;
-    grid-column: 2;
+    grid-column: 1;
     display: flex;
     align-items: center;
     min-width: 0;
     min-height: 0;
-    padding: 0 4px 0 3px;
+    padding: 0 3px 0 4px;
   }
   .selector-focus {
     border-top: 1px solid var(--line);
@@ -433,31 +436,6 @@ a:focus-visible, button:focus-visible {
     color: var(--muted);
     margin: 8px 0 0;
   }
-  .selector-open {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    min-height: 44px;
-    font: 400 clamp(15px, 3.7vw, 21px)/1.1 var(--display);
-    white-space: nowrap;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-thickness: 1px;
-  }
-  .selector-open span { font: 400 13px/1 var(--sans); text-decoration: none; }
-  .selector-controls { display: flex; gap: 2px; margin-left: -6px; }
-  .selector-controls button {
-    display: grid;
-    place-items: center;
-    border: 0;
-    background: none;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    cursor: pointer;
-    font: 400 21px/1 var(--sans);
-  }
-  .selector-controls button:disabled { opacity: .25; cursor: default; }
   .selector-bio {
     grid-row: 1;
     grid-column: 1 / -1;
@@ -485,5 +463,4 @@ a:focus-visible, button:focus-visible {
   .selector-position { margin-bottom: 5px; }
   .selector-details h2 { font-size: 22px; }
   .selector-count { margin-top: 5px; }
-  .selector-open, .selector-controls button { min-height: 40px; }
 }

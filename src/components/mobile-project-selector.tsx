@@ -13,11 +13,12 @@ function coverRatio(project: Project) {
 }
 
 export default function MobileProjectSelector({
-  projects, openSlug, resetKey,
+  projects, openSlug, resetKey, onSelectionChange,
 }: {
   projects: Project[];
   openSlug?: string;
   resetKey: number;
+  onSelectionChange: (source: string) => void;
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
@@ -43,8 +44,10 @@ export default function MobileProjectSelector({
     if (activeRef.current !== closest) {
       activeRef.current = closest;
       setActiveIndex(closest);
+      const cover = projects[closest]?.cover;
+      if (cover) onSelectionChange(cover.preview || cover.src);
     }
-  }, []);
+  }, [projects, onSelectionChange]);
 
   const centerProject = useCallback((index: number, animate = false) => {
     const strip = stripRef.current;
@@ -186,11 +189,6 @@ export default function MobileProjectSelector({
             <p className="selector-position">{String(activeIndex + 1).padStart(2, "0")} <span>/</span> {String(projects.length).padStart(2, "0")}</p>
             <h2>{selected.title}</h2>
             <p className="selector-count">{selected.images.length} {selected.images.length === 1 ? "photograph" : "photographs"}</p>
-          </div>
-          <a className="selector-open" href={`#project/${selected.slug}`}>View project <span aria-hidden="true">↗</span></a>
-          <div className="selector-controls" aria-label="Project navigation">
-            <button type="button" title="Previous project" aria-label="Previous project" disabled={activeIndex === 0} onClick={() => centerProject(activeIndex - 1, true)}><span aria-hidden="true">↑</span></button>
-            <button type="button" title="Next project" aria-label="Next project" disabled={activeIndex === projects.length - 1} onClick={() => centerProject(activeIndex + 1, true)}><span aria-hidden="true">↓</span></button>
           </div>
         </div>
       </aside>

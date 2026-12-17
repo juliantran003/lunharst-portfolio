@@ -6,10 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "predev": "node scripts/prepare-photos.mjs",
+    "prebuild": "node scripts/prepare-photos.mjs"
   },
   "dependencies": {
     "@fontsource/instrument-serif": "5.3.1",
+    "fflate": "0.8.4",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

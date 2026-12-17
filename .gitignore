@@ -42,3 +42,6 @@ next-env.d.ts
 
 # Netlify
 .netlify/
+
+# Generated from media-packs before each build
+/public/photos/*.webp

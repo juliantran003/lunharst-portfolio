@@ -17,7 +17,7 @@ Open http://localhost:3000.
 
 - `src/data/projects.json` — project titles, first-image previews, ordered galleries, and optional descriptions/credits.
 - `src/data/profile.ts` — photographer name, biography, contact email and Instagram.
-- `public/photos/` — optimized WebP gallery photographs and smaller home-page previews.
+- `media-packs/` — small ZIP archives containing optimized WebP photographs and previews. The prebuild/predev script extracts them into `public/photos/` and checks every referenced image. To replace or add a photograph, update its archive and project data.
 - `src/app/globals.css` — typography, spacing, responsive layout and transitions.
 
 The gallery order follows the photographer's filenames; the first numbered photograph is the cover. Project URLs use shareable hash links, so the overlays can be linked directly.

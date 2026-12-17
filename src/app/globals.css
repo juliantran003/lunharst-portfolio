@@ -5,8 +5,7 @@
   --line: #ddd9d3;
   --space: clamp(16px, 2.1vw, 34px);
   --gap: 12px;
-  --display: "Times New Roman", Times, "Liberation Serif", serif;
-  --logo: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --display: "Instrument Serif", Georgia, "Times New Roman", serif;
   --sans: Arial, Helvetica, sans-serif;
 }
 
@@ -48,7 +47,7 @@ a:focus-visible, button:focus-visible {
 .wordmark {
   position: relative;
   display: inline-block;
-  font: 400 clamp(36px, 4vw, 62px)/.88 var(--logo);
+  font: 400 clamp(36px, 4vw, 62px)/.88 var(--display);
   letter-spacing: -.045em;
   white-space: nowrap;
   text-transform: uppercase;
@@ -229,7 +228,7 @@ a:focus-visible, button:focus-visible {
   border-bottom: 1px solid var(--line);
   padding: 12px var(--space);
 }
-.overlay-brand { font: 400 34px/.95 var(--logo); letter-spacing: -.04em; text-transform: uppercase; }
+.overlay-brand { font: 400 34px/.95 var(--display); letter-spacing: -.04em; text-transform: uppercase; }
 .close-button {
   display: flex; gap: 12px; align-items: center;
   border: 0; background: transparent; padding: 10px 0 10px 10px;

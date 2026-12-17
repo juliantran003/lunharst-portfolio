@@ -161,6 +161,9 @@ export default function MobileProjectSelector({
 
   const selected = projects[activeIndex];
   if (!selected) return null;
+  // Use one shared width for the entire strip. Cap it using the tallest cover
+  // so even on short viewports its neighbors remain visible above and below.
+  const sharedMaxWidth = Math.min(...projects.map(coverRatio)) * 72;
   return (
     <section className="mobile-project-selector" aria-label="Browse photography projects">
       <div className="selector-viewport">
@@ -196,7 +199,7 @@ export default function MobileProjectSelector({
                   if (copy === 1 && event.currentTarget.matches(":focus-visible")) centerSlot(slot);
                 }}
               >
-                <span className="selector-cover" style={{ aspectRatio: ratio, maxWidth: `${ratio * 60}cqh` }}>
+                <span className="selector-cover" style={{ aspectRatio: ratio, maxWidth: `${sharedMaxWidth}cqh` }}>
                   <Image
                     src={photo.preview || photo.src}
                     alt={photo.alt}

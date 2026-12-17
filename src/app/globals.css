@@ -406,16 +406,18 @@ a:focus-visible, button:focus-visible {
   .selector-information {
     grid-row: 2;
     grid-column: 1;
-    display: flex;
-    align-items: center;
+    position: relative;
     min-width: 0;
     min-height: 0;
-    padding: 0 3px 0 4px;
   }
   .selector-focus {
+    /* Anchor the divider and counter independently of the title's line count. */
+    position: absolute;
+    top: max(8px, calc(50% - 40px));
+    left: 4px;
+    right: 3px;
     border-top: 1px solid var(--line);
     padding-top: 12px;
-    width: 100%;
     min-width: 0;
   }
   .selector-position {
@@ -454,12 +456,12 @@ a:focus-visible, button:focus-visible {
 }
 @media (max-width: 370px) {
   .selector-details h2 { font-size: 22px; }
-  .selector-information { padding-right: 1px; }
+  .selector-focus { right: 1px; }
 }
 @media (max-width: 740px) and (max-height: 520px) {
   .selector-bio { padding-block: 6px; }
   .selector-bio p:first-child { font-size: 13px; }
-  .selector-focus { padding-top: 6px; }
+  .selector-focus { top: max(8px, calc(40% - 24px)); padding-top: 6px; }
   .selector-position { margin-bottom: 5px; }
   .selector-details h2 { font-size: 22px; }
   .selector-count { margin-top: 5px; }

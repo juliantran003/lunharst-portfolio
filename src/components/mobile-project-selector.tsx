@@ -82,12 +82,17 @@ export default function MobileProjectSelector({
     if (!strip || !ready.current || !count || !strip.clientHeight) return;
     selectNearest();
     const slot = activeSlot.current;
-    if (slot >= count && slot < count * 2) return;
-    const current = cards.current[slot];
     const middle = cards.current[count + slot % count];
-    if (!current || !middle) return;
-    strip.scrollTo({ top: strip.scrollTop + middle.offsetTop - current.offsetTop, behavior: "auto" });
-    selectNearest();
+    if (!middle) return;
+    const target = middle.offsetTop + middle.offsetHeight / 2 - strip.clientHeight / 2;
+    // The virtual run reset and the final snap must also land at the exact
+    // card center (some browsers report scrollend between snap positions).
+    if (Math.abs(strip.scrollTop - target) <= 1) return;
+    const inMiddle = slot >= count && slot < count * 2;
+    const behavior = inMiddle && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "smooth" : "auto";
+    strip.scrollTo({ top: target, behavior });
+    if (behavior === "auto") selectNearest();
   }, [projects.length, selectNearest]);
 
   const scheduleSelection = useCallback(() => {

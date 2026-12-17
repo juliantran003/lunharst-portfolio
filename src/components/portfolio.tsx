@@ -7,7 +7,9 @@ import type { Photograph, Project } from "@/data/projects";
 import { profile } from "@/data/profile";
 import { previewCrops } from "@/data/preview-crops";
 
-type Tile = { photo: Photograph; project?: Project; key: string };
+type PhotoTile = { photo: Photograph; project?: Project; key: string; intro?: false };
+type Tile = PhotoTile | { intro: true; key: string };
+type PreviewActivity = (source: string) => void;
 
 const getHash = () => window.location.hash.slice(1);
 const subscribeHash = (fn: () => void) => {
@@ -19,19 +21,27 @@ const subscribeHash = (fn: () => void) => {
   };
 };
 
-function ratio({ photo, project }: Tile) {
+function ratio(tile: Tile) {
+  if (tile.intro) return 0.72;
+  const { photo, project } = tile;
   const crop = project && previewCrops[project.slug];
   return crop
     ? (photo.width * (1 - crop.left - crop.right)) / (photo.height * (1 - crop.top - crop.bottom))
     : photo.width / photo.height;
 }
 
-function ProjectPreview({ tile, eager, priority }: { tile: Tile & { project: Project }; eager: boolean; priority: boolean }) {
+function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
+  tile: PhotoTile & { project: Project };
+  eager: boolean;
+  priority: boolean;
+  onPreviewActivity?: PreviewActivity;
+}) {
   const { photo, project } = tile;
   const ref = useRef<HTMLAnchorElement>(null);
   const [entered, setEntered] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const crop = previewCrops[project.slug];
+  const source = photo.preview || photo.src;
 
   useEffect(() => {
     const node = ref.current;
@@ -60,9 +70,18 @@ function ProjectPreview({ tile, eager, priority }: { tile: Tile & { project: Pro
       style={{ aspectRatio: ratio(tile) }}
       href={`#project/${project.slug}`}
       aria-label={`View ${project.title}`}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") onPreviewActivity?.(source);
+      }}
+      onPointerLeave={() => onPreviewActivity?.("")}
+      onFocus={(event) => {
+        if (event.currentTarget.matches(":focus-visible")) onPreviewActivity?.(source);
+      }}
+      onBlur={() => onPreviewActivity?.("")}
+      onClick={() => onPreviewActivity?.("")}
     >
       <Image
-        src={photo.preview || photo.src}
+        src={source}
         alt={photo.alt}
         width={photo.width}
         height={photo.height}
@@ -87,6 +106,7 @@ function ProjectPreview({ tile, eager, priority }: { tile: Tile & { project: Pro
 // aspect ratios; the row heights alternate naturally with the subject matter.
 function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
   if (!tiles.length) return [];
+  if (width < 560 && tiles[0].intro) return [[tiles[0]], ...makeRows(tiles.slice(1), width, detail)];
   const gap = width < 600 ? 8 : 12;
   const maxCount = width < 560 ? 2 : width < 940 ? 3 : detail ? 3 : 5;
   const target = width < 560 ? 215 : width < 940 ? 260 : detail ? 320 : Math.min(420, width * 0.29);
@@ -125,7 +145,11 @@ function makeRows(tiles: Tile[], width: number, detail = false): Tile[][] {
   return rows;
 }
 
-function Mosaic({ tiles, detail = false }: { tiles: Tile[]; detail?: boolean }) {
+function Mosaic({ tiles, detail = false, onPreviewActivity }: {
+  tiles: Tile[];
+  detail?: boolean;
+  onPreviewActivity?: PreviewActivity;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(detail ? 950 : 1280);
 
@@ -150,11 +174,18 @@ function Mosaic({ tiles, detail = false }: { tiles: Tile[]; detail?: boolean }) 
           style={{ gridTemplateColumns: row.map((tile) => `${ratio(tile)}fr`).join(" ") }}
         >
           {row.map((tile, index) => {
+            if (tile.intro) return (
+              <section className="intro-tile" key={tile.key} aria-label="About Luna Harst">
+                <p className="intro-bio">{profile.bio}</p>
+                <p className="intro-attribution">{profile.attribution}</p>
+              </section>
+            );
             const { photo, project, key } = tile;
-            const eager = rowIndex === 0 && index < 3;
-            const priority = rowIndex === 0 && index === 0;
+            const introInOwnRow = tiles[0].intro === true && rows[0].length === 1;
+            const eager = rowIndex === (introInOwnRow ? 1 : 0);
+            const priority = eager && index === (tiles[0].intro && !introInOwnRow ? 1 : 0);
             return project ? (
-              <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} />
+              <ProjectPreview key={key} tile={{ ...tile, project }} eager={eager} priority={priority} onPreviewActivity={onPreviewActivity} />
             ) : (
               <figure className="gallery-tile" key={key}>
                 <Image
@@ -193,11 +224,18 @@ function returnToPortfolio(event: MouseEvent<HTMLAnchorElement>) {
 export default function Portfolio({ projects }: { projects: Project[] }) {
   const hash = useSyncExternalStore(subscribeHash, getHash, () => "");
   const project = hash.startsWith("project/") ? projects.find((p) => p.slug === hash.slice(8)) : undefined;
-  const section = hash === "about" || hash === "contact" ? hash : undefined;
+  const section = hash === "contact" ? hash : undefined;
   const isOpen = Boolean(project || section);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [wordmarkImage, setWordmarkImage] = useState("");
+  const [wordmarkActive, setWordmarkActive] = useState(false);
+
+  const updateWordmark = (source: string) => {
+    if (source) setWordmarkImage(source);
+    setWordmarkActive(Boolean(source));
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -218,7 +256,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [hash]);
 
-  const coverTiles = projects.map((p) => ({ photo: p.cover, project: p, key: p.slug }));
+  const coverTiles: Tile[] = [{ intro: true, key: "intro" }, ...projects.map((p) => ({ photo: p.cover, project: p, key: p.slug }))];
   const projectIndex = project ? projects.indexOf(project) : -1;
   const previous = projectIndex > 0 ? projects[projectIndex - 1] : undefined;
   const next = projectIndex >= 0 && projectIndex < projects.length - 1 ? projects[projectIndex + 1] : undefined;
@@ -226,17 +264,23 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
   return (
     <>
       <header className="site-header">
-        <Link className="wordmark" href="/" onClick={returnToPortfolio} aria-label="Luna Harst — portfolio">Luna Harst</Link>
+        <Link className="wordmark" href="/" onClick={returnToPortfolio} aria-label="Luna Harst — portfolio">
+          <span>Luna Harst</span>
+          <span
+            aria-hidden="true"
+            className={`wordmark-texture${wordmarkActive && !isOpen ? " is-active" : ""}`}
+            style={wordmarkImage ? { backgroundImage: `url("${wordmarkImage}")` } : undefined}
+          >Luna Harst</span>
+        </Link>
         <nav aria-label="Main navigation" className="navigation">
           <Link href="/" onClick={returnToPortfolio} aria-current={!isOpen ? "page" : undefined}>Portfolio</Link>
-          <a href="#about">About</a>
           <a href="#contact">Contact</a>
         </nav>
       </header>
 
       <main id="portfolio" className="portfolio">
         <h1 className="sr-only">Luna Harst — Photography portfolio</h1>
-        {projects.length ? <Mosaic tiles={coverTiles} /> : null}
+        <Mosaic tiles={coverTiles} onPreviewActivity={updateWordmark} />
       </main>
 
       <footer className="site-footer">
@@ -276,15 +320,6 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
                       {previous ? <a href={`#project/${previous.slug}`}><span>Previous project</span>{previous.title}</a> : <span />}
                       {next ? <a href={`#project/${next.slug}`}><span>Next project</span>{next.title}</a> : <span />}
                     </nav>
-                  </div>
-                </div>
-              ) : section === "about" ? (
-                <div className="information-page">
-                  <h2 id="overlay-title">About</h2>
-                  <div className="information-body">
-                    <p className="intro-name">{profile.name}</p>
-                    <p>{profile.profession}</p>
-                    {profile.bio && <p className="bio">{profile.bio}</p>}
                   </div>
                 </div>
               ) : (

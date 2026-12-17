@@ -45,12 +45,29 @@ a:focus-visible, button:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 .wordmark {
+  position: relative;
   display: inline-block;
   font: 400 clamp(36px, 4vw, 62px)/.88 var(--display);
   letter-spacing: -.045em;
   white-space: nowrap;
   text-transform: uppercase;
 }
+.wordmark-texture {
+  position: absolute;
+  inset: 0;
+  background-color: var(--ink);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .25s ease;
+}
+.wordmark-texture.is-active { opacity: 1; }
 .navigation { display: flex; align-items: center; gap: clamp(12px, 1.6vw, 24px); }
 .navigation a, .site-footer a {
   position: relative;
@@ -73,9 +90,31 @@ a:focus-visible, button:focus-visible {
 .navigation a:focus-visible::after, .site-footer a:hover::after {
   transform: scaleX(1);
 }
-.portfolio { padding: var(--gap) var(--space) 24px; min-height: 60vh; }
+.portfolio { padding: var(--gap) var(--gap) 24px; min-height: 60vh; }
 .mosaic { display: flex; flex-direction: column; gap: var(--gap); width: 100%; }
 .mosaic-row { display: grid; gap: var(--gap); align-items: start; }
+.intro-tile {
+  aspect-ratio: 0.72;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(16px, 2.6vw, 34px);
+  padding: clamp(18px, 2.4vw, 38px);
+  min-width: 0;
+}
+.intro-bio {
+  margin: 0;
+  max-width: 18ch;
+  font: 400 clamp(23px, 2.35vw, 38px)/1.12 var(--display);
+  letter-spacing: -.015em;
+}
+.intro-attribution {
+  margin: 0;
+  max-width: 30ch;
+  font-size: clamp(11px, 1vw, 14px);
+  line-height: 1.5;
+}
 .project-tile, .gallery-tile {
   position: relative;
   display: block;
@@ -125,7 +164,7 @@ a:focus-visible, button:focus-visible {
   place-items: center;
   padding: 12px;
   color: #000;
-  font: 400 clamp(21px, 2vw, 34px)/1.06 var(--display);
+  font: 400 clamp(18px, 1.65vw, 27px)/1.06 var(--display);
   opacity: 0;
   transition: opacity .32s ease;
   text-align: center;
@@ -224,13 +263,19 @@ a:focus-visible, button:focus-visible {
   .overlay-brand { font-size: 29px; }
   .information-page { display: flex; flex-direction: column; gap: 36px; }
   .information-body { font-size: 16px; }
-  .project-label { font-size: clamp(19px, 4vw, 24px); }
+  .project-label { font-size: clamp(17px, 3.6vw, 21px); }
+  .intro-tile { padding: 16px; gap: 16px; }
+}
+@media (max-width: 576px) {
+  .intro-tile { aspect-ratio: auto; padding: 28px 16px 32px; }
+  .intro-bio { max-width: 24ch; font-size: clamp(27px, 6vw, 33px); }
 }
 @media (max-width: 370px) {
   .site-header { align-items: flex-start; flex-direction: column; gap: 14px; }
   .navigation { gap: 16px; }
 }
 @media (hover: none), (pointer: coarse) {
+  .wordmark-texture.is-active { opacity: 0; }
   .project-tile::after, .project-tile:hover::after { opacity: 0; }
   .project-label {
     inset: auto 0 0;

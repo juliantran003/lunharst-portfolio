@@ -45,7 +45,7 @@ function ProjectPreview({ tile, eager, priority, onPreviewActivity }: {
   const [mosaicLoaded, setMosaicLoaded] = useState(false);
   const crop = previewCrops[project.slug];
   const source = photo.preview || photo.src;
-  const mosaicSource = `/photos/${project.slug}-hover.webp`;
+  const mosaicSource = `/photos/${project.slug}-hover.webp?v=2`;
 
   useEffect(() => {
     const node = ref.current;

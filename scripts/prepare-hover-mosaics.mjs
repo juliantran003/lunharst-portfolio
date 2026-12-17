@@ -80,7 +80,8 @@ function plan(images, width, height, gap) {
   if (!best) throw new Error("Could not arrange hover photographs");
   // Snap shared boundaries to the same pixel and expand the composed layout
   // to the entire canvas. The photo itself will use proportional cover scaling,
-  // never a stretched resize. This leaves no gutters or exposed background.
+  // never a stretched resize. Start with a complete edge-to-edge partition;
+  // the rendering step reserves narrow gutters only on shared internal edges.
   const { cells, fitWidth, fitHeight } = best;
   const leftOffset = (width - fitWidth) / 2;
   const topOffset = (height - fitHeight) / 2;
@@ -158,7 +159,7 @@ export async function prepareHoverMosaics(projects, destination, crops) {
     const aspect = cover.width / cover.height;
     const width = Math.round(1000 * Math.min(1, aspect));
     const height = Math.round(1000 * Math.min(1, 1 / aspect));
-    const gap = 0;
+    const gap = 8; // Eight pixels in a 1000px contact sheet (a thin gutter on screen).
     const selected = await Promise.all(selections(project.images).map(async (image) => {
       const path = join(destination, basename(image.src));
       const crop = image.src === project.cover.src
@@ -166,7 +167,37 @@ export async function prepareHoverMosaics(projects, destination, crops) {
         : scanCrops[basename(image.src)] ?? await scanBorder(path);
       return withCrop(image, crop);
     }));
-    const cells = plan(selected, width, height, gap);
+    // Keep the original slicing arrangement, including its full-bleed outer
+    // perimeter. Split the gutter evenly between adjacent photos, never between
+    // a photograph and the outer boundary.
+    const packed = plan(selected, width, height, 0);
+    const coverage = new Uint8Array(width * height);
+    for (const cell of packed) {
+      if (cell.left < 0 || cell.top < 0 || cell.left + cell.width > width || cell.top + cell.height > height) {
+        throw new Error(`Hover mosaic cell outside canvas: ${project.slug}`);
+      }
+      for (let y = cell.top; y < cell.top + cell.height; y++) {
+        for (let x = cell.left; x < cell.left + cell.width; x++) coverage[y * width + x]++;
+      }
+    }
+    if (coverage.some(pixel => pixel !== 1)) throw new Error(`Hover mosaic partition has gaps or overlaps: ${project.slug}`);
+
+    const half = gap / 2;
+    const cells = packed.map(cell => {
+      const leftInset = cell.left > 0 ? half : 0;
+      const topInset = cell.top > 0 ? half : 0;
+      const rightInset = cell.left + cell.width < width ? half : 0;
+      const bottomInset = cell.top + cell.height < height ? half : 0;
+      const box = {
+        ...cell,
+        left: cell.left + leftInset,
+        top: cell.top + topInset,
+        width: cell.width - leftInset - rightInset,
+        height: cell.height - topInset - bottomInset,
+      };
+      if (box.width <= 0 || box.height <= 0) throw new Error(`Hover gutter leaves an empty cell: ${project.slug}`);
+      return box;
+    });
     const prepared = await Promise.all(cells.map(async (cell) => {
       const boxWidth = cell.width;
       const boxHeight = cell.height;
@@ -186,20 +217,9 @@ export async function prepareHoverMosaics(projects, destination, crops) {
         sourceHeight: cell.image.height,
       };
     }));
-    // Validate every output pixel is covered exactly once, including edges.
-    const coverage = new Uint8Array(width * height);
-    for (const cell of prepared) {
-      if (cell.left < 0 || cell.top < 0 || cell.left + cell.width > width || cell.top + cell.height > height) {
-        throw new Error(`Hover mosaic cell outside canvas: ${project.slug}`);
-      }
-      for (let y = cell.top; y < cell.top + cell.height; y++) {
-        for (let x = cell.left; x < cell.left + cell.width; x++) coverage[y * width + x]++;
-      }
-    }
-    if (coverage.some(pixel => pixel !== 1)) throw new Error(`Hover mosaic has gaps or overlaps: ${project.slug}`);
     const layers = prepared.map(({ input, left, top }) => ({ input, left, top }));
     layouts[project.slug] = {
-      width, height,
+      width, height, gap,
       cells: prepared.map(({ left, top, width, height, image, sourceWidth, sourceHeight }) =>
         ({ left, top, width, height, image, sourceWidth, sourceHeight })),
     };

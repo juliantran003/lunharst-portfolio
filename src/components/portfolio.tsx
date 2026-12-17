@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } fr
 import type { Photograph, Project } from "@/data/projects";
 import { profile } from "@/data/profile";
 import { previewCrops } from "@/data/preview-crops";
+import MobileProjectSelector from "./mobile-project-selector";
 
 type PhotoTile = { photo: Photograph; project?: Project; key: string; intro?: false };
 type Tile = PhotoTile | { intro: true; key: string };
@@ -277,6 +278,7 @@ function Mosaic({ tiles, detail = false, onPreviewActivity }: {
     const node = root.current;
     if (!node) return;
     const measure = () => {
+      if (!node.clientWidth) return;
       setWidth(Math.max(1, Math.round(node.clientWidth)));
       setGap(parseFloat(getComputedStyle(node).rowGap) || 12);
     };
@@ -352,10 +354,11 @@ function closeOverlay() {
   window.dispatchEvent(new Event("hashchange"));
 }
 
-function returnToPortfolio(event: MouseEvent<HTMLAnchorElement>) {
+function returnToPortfolio(event: MouseEvent<HTMLAnchorElement>, resetSelector: () => void) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
   event.preventDefault();
   closeOverlay();
+  resetSelector();
   requestAnimationFrame(() => {
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "auto" }));
   });
@@ -371,6 +374,10 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [wordmarkImage, setWordmarkImage] = useState("");
   const [wordmarkActive, setWordmarkActive] = useState(false);
+  const [selectorReset, setSelectorReset] = useState(0);
+  const goToPortfolio = (event: MouseEvent<HTMLAnchorElement>) => {
+    returnToPortfolio(event, () => setSelectorReset(value => value + 1));
+  };
 
   const updateWordmark = (source: string) => {
     if (source) setWordmarkImage(source);
@@ -404,7 +411,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
   return (
     <>
       <header className="site-header">
-        <Link className="wordmark" href="/" onClick={returnToPortfolio} aria-label="Luna Harst — portfolio">
+        <Link className="wordmark" href="/" onClick={goToPortfolio} aria-label="Luna Harst — portfolio">
           <span>Luna Harst</span>
           <span
             aria-hidden="true"
@@ -413,14 +420,17 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
           >Luna Harst</span>
         </Link>
         <nav aria-label="Main navigation" className="navigation">
-          <Link href="/" onClick={returnToPortfolio} aria-current={!isOpen ? "page" : undefined}>Portfolio</Link>
+          <Link href="/" onClick={goToPortfolio} aria-current={!isOpen ? "page" : undefined}>Portfolio</Link>
           <a href="#contact">Contact</a>
         </nav>
       </header>
 
       <main id="portfolio" className="portfolio">
         <h1 className="sr-only">Luna Harst — Photography portfolio</h1>
-        <Mosaic tiles={coverTiles} onPreviewActivity={updateWordmark} />
+        <div className="desktop-portfolio">
+          <Mosaic tiles={coverTiles} onPreviewActivity={updateWordmark} />
+        </div>
+        <MobileProjectSelector projects={projects} openSlug={project?.slug} resetKey={selectorReset} />
       </main>
 
       <footer className="site-footer">
@@ -437,7 +447,7 @@ export default function Portfolio({ projects }: { projects: Project[] }) {
         {isOpen && (
           <div className="overlay-shell">
             <header className="overlay-header">
-              <Link href="/" className="overlay-brand" onClick={returnToPortfolio}>Luna Harst</Link>
+              <Link href="/" className="overlay-brand" onClick={goToPortfolio}>Luna Harst</Link>
               <button ref={closeRef} className="close-button" onClick={closeOverlay} aria-label="Close and return to portfolio">
                 <span>Close</span>
                 <span className="close-icon" aria-hidden="true" />

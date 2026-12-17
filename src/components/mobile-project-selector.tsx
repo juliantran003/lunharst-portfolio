@@ -24,34 +24,41 @@ export default function MobileProjectSelector({
   const cards = useRef<(HTMLAnchorElement | null)[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const activeRef = useRef(0);
+  // Three identical runs let us move across either end without a blank space.
+  // Only the middle run participates in normal keyboard / screen reader navigation.
+  const activeSlot = useRef(projects.length);
+  const ready = useRef(false);
   const frameRef = useRef(0);
+  const settleTimer = useRef<number | null>(null);
   const resetSeen = useRef(resetKey);
 
   const selectNearest = useCallback(() => {
     const strip = stripRef.current;
-    if (!strip || strip.clientHeight === 0) return;
+    if (!strip || !strip.clientHeight || !projects.length || !ready.current) return;
     const center = strip.scrollTop + strip.clientHeight / 2;
-    let closest = 0;
+    let closest = activeSlot.current;
     let distance = Infinity;
-    cards.current.forEach((card, index) => {
+    cards.current.forEach((card, slot) => {
       if (!card) return;
       const delta = Math.abs(card.offsetTop + card.offsetHeight / 2 - center);
       if (delta < distance) {
-        closest = index;
+        closest = slot;
         distance = delta;
       }
     });
-    if (activeRef.current !== closest) {
-      activeRef.current = closest;
-      setActiveIndex(closest);
-      const cover = projects[closest]?.cover;
+    activeSlot.current = closest;
+    const index = closest % projects.length;
+    if (activeRef.current !== index) {
+      activeRef.current = index;
+      setActiveIndex(index);
+      const cover = projects[index]?.cover;
       if (cover) onSelectionChange(cover.preview || cover.src);
     }
   }, [projects, onSelectionChange]);
 
-  const centerProject = useCallback((index: number, animate = false) => {
+  const centerSlot = useCallback((slot: number, animate = false) => {
     const strip = stripRef.current;
-    const card = cards.current[index];
+    const card = cards.current[slot];
     if (!strip || !card || !strip.clientHeight) return;
     const behavior = animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "smooth" : "auto";
@@ -59,43 +66,65 @@ export default function MobileProjectSelector({
       top: card.offsetTop + card.offsetHeight / 2 - strip.clientHeight / 2,
       behavior,
     });
-    if (!animate || behavior === "auto") selectNearest();
+    if (behavior === "auto") selectNearest();
   }, [selectNearest]);
 
+  const centerProject = useCallback((index: number) => {
+    centerSlot(projects.length + index);
+  }, [centerSlot, projects.length]);
+
+  // Once a scroll into an outer run settles, shift by one complete run.
+  // The visible photographs and the selected center are identical at both
+  // positions, so this reset is imperceptible.
+  const normalizeLoop = useCallback(() => {
+    const strip = stripRef.current;
+    const count = projects.length;
+    if (!strip || !ready.current || !count || !strip.clientHeight) return;
+    selectNearest();
+    const slot = activeSlot.current;
+    if (slot >= count && slot < count * 2) return;
+    const current = cards.current[slot];
+    const middle = cards.current[count + slot % count];
+    if (!current || !middle) return;
+    strip.scrollTo({ top: strip.scrollTop + middle.offsetTop - current.offsetTop, behavior: "auto" });
+    selectNearest();
+  }, [projects.length, selectNearest]);
+
   const scheduleSelection = useCallback(() => {
-    if (frameRef.current) return;
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = 0;
-      selectNearest();
-    });
-  }, [selectNearest]);
+    if (!frameRef.current) {
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = 0;
+        selectNearest();
+        // Extremely long flings should never reach a physical end of the track.
+        if (activeSlot.current < 3 || activeSlot.current >= projects.length * 3 - 3) normalizeLoop();
+      });
+    }
+    if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(normalizeLoop, 160);
+  }, [selectNearest, normalizeLoop, projects.length]);
 
   useEffect(() => {
     const strip = stripRef.current;
-    if (!strip) return;
-    const first = cards.current[0];
-    const last = cards.current[projects.length - 1];
-    if (!first || !last) return;
+    if (!strip || !projects.length) return;
 
-    const sizeEnds = () => {
+    const measure = () => {
       if (!strip.clientHeight) return;
-      // The first and last photograph must be able to reach the same
-      // selection center as every project between them.
-      strip.style.setProperty("--selector-start", `${Math.max(0, (strip.clientHeight - first.offsetHeight) / 2)}px`);
-      strip.style.setProperty("--selector-end", `${Math.max(0, (strip.clientHeight - last.offsetHeight) / 2)}px`);
+      ready.current = true;
       centerProject(activeRef.current);
+      strip.dataset.loopReady = "true";
     };
-    sizeEnds();
-    const observer = new ResizeObserver(sizeEnds);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(strip);
-    observer.observe(first);
-    observer.observe(last);
+    strip.addEventListener("scrollend", normalizeLoop);
     return () => {
       observer.disconnect();
+      strip.removeEventListener("scrollend", normalizeLoop);
       if (frameRef.current) cancelAnimationFrame(frameRef.current);
+      if (settleTimer.current !== null) window.clearTimeout(settleTimer.current);
       frameRef.current = 0;
     };
-  }, [projects.length, centerProject]);
+  }, [projects.length, centerProject, normalizeLoop]);
 
   // Opening any gallery (including "next project" inside an overlay) quietly
   // brings that project into focus behind the overlay. Closing preserves it.
@@ -116,13 +145,18 @@ export default function MobileProjectSelector({
 
   const handleKeys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const target = event.key === "ArrowDown" ? activeRef.current + 1
-      : event.key === "ArrowUp" ? activeRef.current - 1
-      : event.key === "Home" ? 0
-      : event.key === "End" ? projects.length - 1 : -1;
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    centerProject(Math.min(projects.length - 1, Math.max(0, target)), true);
+    if (event.key === "Home" || event.key === "End") {
+      centerProject(event.key === "Home" ? 0 : projects.length - 1);
+      return;
+    }
+    const slot = activeSlot.current + (event.key === "ArrowDown" ? 1 : -1);
+    if (slot < 0 || slot >= projects.length * 3) {
+      centerProject((slot + projects.length) % projects.length);
+      return;
+    }
+    centerSlot(slot, true);
   };
 
   const selected = projects[activeIndex];
@@ -139,8 +173,9 @@ export default function MobileProjectSelector({
           onScroll={scheduleSelection}
           onKeyDown={handleKeys}
         >
-          <div className="selector-start" aria-hidden="true" />
-          {projects.map((project, index) => {
+          {[...projects, ...projects, ...projects].map((project, slot) => {
+            const index = slot % projects.length;
+            const copy = Math.floor(slot / projects.length);
             const photo = project.cover;
             const crop = previewCrops[project.slug];
             const ratio = coverRatio(project);
@@ -148,14 +183,17 @@ export default function MobileProjectSelector({
             const vertical = crop ? 1 - crop.top - crop.bottom : 1;
             return (
               <a
-                key={project.slug}
-                ref={node => { cards.current[index] = node; }}
+                key={`${copy}-${project.slug}`}
+                ref={node => { cards.current[slot] = node; }}
+                data-loop-copy={copy}
                 className={`selector-card${activeIndex === index ? " is-selected" : ""}`}
                 href={`#project/${project.slug}`}
                 aria-label={`View ${project.title}`}
-                aria-current={activeIndex === index ? "true" : undefined}
+                aria-current={copy === 1 && activeIndex === index ? "true" : undefined}
+                aria-hidden={copy !== 1 ? true : undefined}
+                tabIndex={copy !== 1 ? -1 : undefined}
                 onFocus={event => {
-                  if (event.currentTarget.matches(":focus-visible")) centerProject(index);
+                  if (copy === 1 && event.currentTarget.matches(":focus-visible")) centerSlot(slot);
                 }}
               >
                 <span className="selector-cover" style={{ aspectRatio: ratio, maxWidth: `${ratio * 60}cqh` }}>
@@ -164,8 +202,8 @@ export default function MobileProjectSelector({
                     alt={photo.alt}
                     width={photo.width}
                     height={photo.height}
-                    loading={index < 2 ? "eager" : "lazy"}
-                    fetchPriority={index === 0 ? "high" : "auto"}
+                    loading={Math.abs(slot - projects.length) <= 1 ? "eager" : "lazy"}
+                    fetchPriority={slot === projects.length ? "high" : "auto"}
                     unoptimized
                     className="selector-image"
                     style={crop ? {
@@ -179,7 +217,6 @@ export default function MobileProjectSelector({
               </a>
             );
           })}
-          <div className="selector-end" aria-hidden="true" />
         </div>
       </div>
 

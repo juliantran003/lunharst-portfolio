@@ -363,9 +363,7 @@ a:focus-visible, button:focus-visible {
     -webkit-overflow-scrolling: touch;
   }
   .selector-strip::-webkit-scrollbar { display: none; }
-  .selector-start, .selector-end { pointer-events: none; }
-  .selector-start { height: var(--selector-start, 20cqh); }
-  .selector-end { height: var(--selector-end, 20cqh); }
+  .selector-strip:not([data-loop-ready]) { visibility: hidden; }
   .selector-card {
     display: flex;
     justify-content: center;

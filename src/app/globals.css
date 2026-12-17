@@ -170,7 +170,7 @@ a:focus-visible, button:focus-visible {
   position: absolute;
   z-index: 3;
   inset: 0;
-  border: 1px solid var(--line);
+  border: 1px solid #000;
   pointer-events: none;
 }
 .project-tile::after {
@@ -179,7 +179,7 @@ a:focus-visible, button:focus-visible {
   z-index: 2;
   inset: 0;
   background: rgb(255 255 255 / .48);
-  border: 1px solid var(--line);
+  border: 1px solid #000;
   opacity: 0;
   transition: opacity .22s ease;
   pointer-events: none;

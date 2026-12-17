@@ -94,7 +94,7 @@ a:focus-visible, button:focus-visible {
 .mosaic { display: flex; flex-direction: column; gap: var(--gap); width: 100%; }
 .mosaic-row { display: grid; gap: var(--gap); align-items: start; }
 .masonry-field { position: relative; width: 100%; }
-.masonry-item { position: absolute; min-width: 0; }
+.masonry-item { position: absolute; min-width: 0; container-type: inline-size; }
 .masonry-field .masonry-item:nth-child(3n + 2) .photograph { transition-delay: .04s; }
 .masonry-field .masonry-item:nth-child(3n) .photograph { transition-delay: .08s; }
 .intro-tile {
@@ -119,6 +119,8 @@ a:focus-visible, button:focus-visible {
   font-size: clamp(11px, 1vw, 14px);
   line-height: 1.5;
 }
+.masonry-item .intro-tile { padding: clamp(14px, 7cqw, 30px); gap: clamp(12px, 6cqw, 27px); }
+.masonry-item .intro-bio { font-size: clamp(18px, 9cqw, 34px); }
 .project-tile, .gallery-tile {
   position: relative;
   display: block;
@@ -154,8 +156,7 @@ a:focus-visible, button:focus-visible {
   position: absolute;
   inset: 0;
   z-index: 1;
-  object-fit: contain;
-  background: var(--line);
+  object-fit: cover;
   opacity: 0;
   pointer-events: none;
   transition: none;

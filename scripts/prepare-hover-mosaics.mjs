@@ -64,20 +64,34 @@ function plan(images, width, height, gap) {
       if (fitWidth <= 0 || fitHeight <= 0) continue;
       const cells = [];
       if (!place(tree, (width - fitWidth) / 2, (height - fitHeight) / 2, fitWidth, gap, cells)) continue;
-      // Favor nearly full coverage, legibility, and the larger selection.
+      // Favor layouts close to the cover aspect ratio so edge-to-edge
+      // placement needs as little cropping as possible.
       const occupied = fitWidth * fitHeight / (width * height);
-      let score = 3.6 * (1 - Math.min(1, occupied)) + .11 * (images.length - chosen.length);
+      let score = 6 * (1 - Math.min(1, occupied)) + .11 * (images.length - chosen.length);
       for (const cell of cells) {
         const area = cell.width * cell.height / (width * height);
         score += .055 * Math.pow(Math.log(Math.max(.001, area * chosen.length)), 2) / chosen.length;
         if (area < .055) score += 4 * (.055 - area);
         if (cell.width < width * .13 || cell.height < height * .13) score += .23;
       }
-      if (!best || score < best.score) best = { cells, score };
+      if (!best || score < best.score) best = { cells, score, fitWidth, fitHeight };
     }
   }
   if (!best) throw new Error("Could not arrange hover photographs");
-  return best.cells;
+  // Snap shared boundaries to the same pixel and expand the composed layout
+  // to the entire canvas. The photo itself will use proportional cover scaling,
+  // never a stretched resize. This leaves no gutters or exposed background.
+  const { cells, fitWidth, fitHeight } = best;
+  const leftOffset = (width - fitWidth) / 2;
+  const topOffset = (height - fitHeight) / 2;
+  const x = (value) => Math.round((value - leftOffset) * width / fitWidth);
+  const y = (value) => Math.round((value - topOffset) * height / fitHeight);
+  return cells.map(cell => {
+    const left = x(cell.left), top = y(cell.top);
+    return { image: cell.image, left, top,
+      width: x(cell.left + cell.width) - left,
+      height: y(cell.top + cell.height) - top };
+  });
 }
 
 // Identify only short, nearly uniform white or black edge bands ending at an
@@ -144,7 +158,7 @@ export async function prepareHoverMosaics(projects, destination, crops) {
     const aspect = cover.width / cover.height;
     const width = Math.round(1000 * Math.min(1, aspect));
     const height = Math.round(1000 * Math.min(1, 1 / aspect));
-    const gap = 4;
+    const gap = 0;
     const selected = await Promise.all(selections(project.images).map(async (image) => {
       const path = join(destination, basename(image.src));
       const crop = image.src === project.cover.src
@@ -154,17 +168,17 @@ export async function prepareHoverMosaics(projects, destination, crops) {
     }));
     const cells = plan(selected, width, height, gap);
     const prepared = await Promise.all(cells.map(async (cell) => {
-      const boxWidth = Math.max(1, Math.floor(cell.width));
-      const boxHeight = Math.max(1, Math.floor(cell.height));
+      const boxWidth = cell.width;
+      const boxHeight = cell.height;
       const { data: input, info } = await sharp(join(destination, basename(cell.image.src)))
         .extract(cell.image.extract)
-        .resize(boxWidth, boxHeight, { fit: "inside" })
+        .resize(boxWidth, boxHeight, { fit: "cover", position: "centre" })
         .png({ compressionLevel: 1 })
         .toBuffer({ resolveWithObject: true });
       return {
         input,
-        left: Math.round(cell.left + (cell.width - info.width) / 2),
-        top: Math.round(cell.top + (cell.height - info.height) / 2),
+        left: cell.left,
+        top: cell.top,
         width: info.width,
         height: info.height,
         image: basename(cell.image.src),
@@ -172,6 +186,17 @@ export async function prepareHoverMosaics(projects, destination, crops) {
         sourceHeight: cell.image.height,
       };
     }));
+    // Validate every output pixel is covered exactly once, including edges.
+    const coverage = new Uint8Array(width * height);
+    for (const cell of prepared) {
+      if (cell.left < 0 || cell.top < 0 || cell.left + cell.width > width || cell.top + cell.height > height) {
+        throw new Error(`Hover mosaic cell outside canvas: ${project.slug}`);
+      }
+      for (let y = cell.top; y < cell.top + cell.height; y++) {
+        for (let x = cell.left; x < cell.left + cell.width; x++) coverage[y * width + x]++;
+      }
+    }
+    if (coverage.some(pixel => pixel !== 1)) throw new Error(`Hover mosaic has gaps or overlaps: ${project.slug}`);
     const layers = prepared.map(({ input, left, top }) => ({ input, left, top }));
     layouts[project.slug] = {
       width, height,

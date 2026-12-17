@@ -167,12 +167,17 @@ type Masonry = { placements: Placement[]; height: number };
 // Assign consecutive projects to independent waterfall lanes, then solve for
 // balanced lane widths so they share an occasional seam without cropping any
 // image or creating tiny filler photographs. The next group shifts its lanes.
+function laneCount(width: number) {
+  return width >= 1140 ? 4 : width >= 820 ? 3 : 2;
+}
+
 function arrangeGroup(tiles: Tile[], width: number, gap: number, group: number): Masonry {
-  const count = width >= 940 ? 3 : 2;
+  const count = laneCount(width);
   const available = width - gap * (count - 1);
+  const wideProfiles = [[.22, .29, .25, .24], [.27, .22, .28, .23], [.245, .29, .21, .255], [.23, .26, .29, .22]];
   const desktopProfiles = [[.29, .38, .33], [.37, .29, .34], [.34, .37, .29], [.31, .33, .36]];
   const mobileProfiles = [[.46, .54], [.54, .46], [.48, .52], [.52, .48]];
-  const profiles = count === 3 ? desktopProfiles : mobileProfiles;
+  const profiles = count === 4 ? wideProfiles : count === 3 ? desktopProfiles : mobileProfiles;
   const desired = profiles[group % profiles.length];
   let best: { lanes: Tile[][]; widths: number[]; height: number; score: number } | undefined;
 
@@ -200,8 +205,8 @@ function arrangeGroup(tiles: Tile[], width: number, gap: number, group: number):
     const height = (available + offsets.reduce((sum, offset, i) => sum + offset / sums[i], 0))
       / sums.reduce((sum, value) => sum + 1 / value, 0);
     const widths = sums.map((sum, i) => (height - offsets[i]) / sum);
-    const minShare = count === 3 ? .27 : .43;
-    const maxShare = count === 3 ? .41 : .57;
+    const minShare = count === 4 ? .205 : count === 3 ? .27 : .43;
+    const maxShare = count === 4 ? .30 : count === 3 ? .41 : .57;
     const score = widths.reduce((sum, column, i) => {
       const share = column / available;
       return sum + Math.pow(share - desired[i], 2)
@@ -240,14 +245,15 @@ function arrangeGroup(tiles: Tile[], width: number, gap: number, group: number):
 
 function makeMasonry(tiles: Tile[], width: number, gap: number): Masonry {
   if (!tiles.length) return { placements: [], height: 0 };
-  const cadence = width >= 940 ? [11, 10, 12, 9] : [10, 9, 11, 8];
+  const count = laneCount(width);
+  const cadence = count === 4 ? [13, 15, 13] : count === 3 ? [11, 10, 12, 9] : [10, 9, 11, 8];
   const placements: Placement[] = [];
   let top = 0;
   let cursor = 0;
   for (let group = 0; cursor < tiles.length; group++) {
     const remaining = tiles.length - cursor;
     let size = Math.min(cadence[group % cadence.length], remaining);
-    if (remaining - size > 0 && remaining - size < (width >= 940 ? 6 : 4)) size = remaining;
+    if (remaining - size > 0 && remaining - size < count * 2) size = remaining;
     const section = arrangeGroup(tiles.slice(cursor, cursor + size), width, gap, group);
     placements.push(...section.placements.map(p => ({ ...p, top: p.top + top })));
     top += section.height + gap;
